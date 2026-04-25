@@ -1,0 +1,105 @@
+import 'card.dart';
+
+class PublicPlayerGameState {
+  const PublicPlayerGameState({
+    required this.id,
+    required this.name,
+    required this.chips,
+    required this.streetBet,
+    required this.totalCommitted,
+    required this.folded,
+    required this.acting,
+  });
+
+  final String id;
+  final String name;
+  final int chips;
+  final int streetBet;
+  final int totalCommitted;
+  final bool folded;
+  final bool acting;
+
+  factory PublicPlayerGameState.fromJson(Map<String, dynamic> json) {
+    return PublicPlayerGameState(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Player',
+      chips: (json['chips'] as num?)?.toInt() ?? 0,
+      streetBet: (json['streetBet'] as num?)?.toInt() ?? 0,
+      totalCommitted: (json['totalCommitted'] as num?)?.toInt() ?? 0,
+      folded: json['folded'] == true,
+      acting: json['acting'] == true,
+    );
+  }
+}
+
+class TableState {
+  const TableState({
+    required this.roomCode,
+    required this.players,
+    required this.communityCards,
+    required this.street,
+    required this.dealerButtonPlayerId,
+    required this.currentTurnPlayerId,
+    required this.smallBlind,
+    required this.bigBlind,
+    required this.currentBet,
+    required this.pot,
+    required this.handComplete,
+    required this.winnerPlayerId,
+    required this.winnerPlayerIds,
+    required this.winnerSummary,
+    required this.limitation,
+  });
+
+  final String roomCode;
+  final List<PublicPlayerGameState> players;
+  final List<Card> communityCards;
+  final String street;
+  final String? dealerButtonPlayerId;
+  final String? currentTurnPlayerId;
+  final int smallBlind;
+  final int bigBlind;
+  final int currentBet;
+  final int pot;
+  final bool handComplete;
+  final String? winnerPlayerId;
+  final List<String> winnerPlayerIds;
+  final String? winnerSummary;
+  final String? limitation;
+
+  factory TableState.fromJson(Map<String, dynamic> json) {
+    final players = json['players'];
+    final community = json['communityCards'];
+    final winners = json['winnerPlayerIds'];
+
+    return TableState(
+      roomCode: json['roomCode']?.toString() ?? '',
+      players: players is List
+          ? players
+              .whereType<Map<String, dynamic>>()
+              .map(PublicPlayerGameState.fromJson)
+              .toList()
+          : const [],
+      communityCards: community is List
+          ? community
+              .whereType<Map<String, dynamic>>()
+              .map(Card.fromJson)
+              .toList()
+          : const [],
+      street: json['street']?.toString() ?? '',
+      dealerButtonPlayerId: json['dealerButtonPlayerId']?.toString(),
+      currentTurnPlayerId: json['currentTurnPlayerId']?.toString(),
+      smallBlind: (json['smallBlind'] as num?)?.toInt() ?? 0,
+      bigBlind: (json['bigBlind'] as num?)?.toInt() ?? 0,
+      currentBet: (json['currentBet'] as num?)?.toInt() ?? 0,
+      pot: (json['pot'] as num?)?.toInt() ?? 0,
+      handComplete: json['handComplete'] == true,
+      winnerPlayerId: json['winnerPlayerId']?.toString(),
+      winnerPlayerIds: winners is List
+          ? winners.map((e) => e.toString()).toList()
+          : const [],
+      winnerSummary: json['winnerSummary']?.toString(),
+      limitation: json['limitation']?.toString(),
+    );
+  }
+}

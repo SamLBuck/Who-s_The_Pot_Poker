@@ -1,0 +1,7 @@
+com\whosthepot\game\HandStateShowdownTests.class
+com\whosthepot\WhosThePotApplicationTests.class
+com\whosthepot\room\RoomDealerButtonTests.class
+com\whosthepot\game\HandStateBettingTests.class
+com\whosthepot\game\PokerHandEvaluatorTests.class
+com\whosthepot\game\RoomEventBroadcasterPrivacyTests.class
+com\whosthepot\game\RoomEventBroadcasterPrivacyTests$CapturingSession.class

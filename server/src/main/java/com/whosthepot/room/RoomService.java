@@ -1,0 +1,107 @@
+package com.whosthepot.room;
+
+import com.whosthepot.game.RoomEventBroadcaster;
+import java.security.SecureRandom;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Service;
+
+@Service
+public class RoomService {
+    private static final String ROOM_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int STARTING_CHIPS = 1000;
+
+    private final SecureRandom random = new SecureRandom();
+    private final Map<String, Room> roomsByCode = new ConcurrentHashMap<>();
+    private final RoomEventBroadcaster roomEventBroadcaster;
+
+    public RoomService(RoomEventBroadcaster roomEventBroadcaster) {
+        this.roomEventBroadcaster = roomEventBroadcaster;
+    }
+
+    public CreateRoomResponse createRoom(CreateRoomRequest request) {
+        String roomCode = nextRoomCode();
+        String hostPlayerId = UUID.randomUUID().toString();
+        Room room = new Room(roomCode);
+        room.addPlayer(new PlayerSeat(hostPlayerId, request.hostName(), STARTING_CHIPS));
+        roomsByCode.put(roomCode, room);
+        PublicRoomView publicRoom = room.publicView();
+        roomEventBroadcaster.publishRoomState(publicRoom);
+        return new CreateRoomResponse(roomCode, hostPlayerId, publicRoom);
+    }
+
+    public JoinRoomResponse joinRoom(JoinRoomRequest request) {
+        Room room = roomsByCode.get(request.roomCode().toUpperCase());
+        if (room == null) {
+            throw new RoomNotFoundException(request.roomCode());
+        }
+
+        String playerId = UUID.randomUUID().toString();
+        room.addPlayer(new PlayerSeat(playerId, request.playerName(), STARTING_CHIPS));
+        PublicRoomView publicRoom = room.publicView();
+        roomEventBroadcaster.publishRoomState(publicRoom);
+        return new JoinRoomResponse(room.code(), playerId, publicRoom);
+    }
+
+    public PublicRoomView publicRoom(String roomCode) {
+        return requireRoom(roomCode).publicView();
+    }
+
+    public void startHand(String roomCode) {
+        Room room = requireRoom(roomCode);
+        room.startHand(random);
+        publishGameState(room);
+    }
+
+    public void dealFlop(String roomCode) {
+        Room room = requireRoom(roomCode);
+        room.dealFlop();
+        publishGameState(room);
+    }
+
+    public void dealTurn(String roomCode) {
+        Room room = requireRoom(roomCode);
+        room.dealTurn();
+        publishGameState(room);
+    }
+
+    public void dealRiver(String roomCode) {
+        Room room = requireRoom(roomCode);
+        room.dealRiver();
+        publishGameState(room);
+    }
+
+    public void act(String roomCode, BettingActionRequest request) {
+        Room room = requireRoom(roomCode);
+        room.act(request.playerId(), request.action(), request.amount());
+        publishGameState(room);
+    }
+
+    private void publishGameState(Room room) {
+        room.publishGameState(
+                roomEventBroadcaster::publishTableState,
+                roomEventBroadcaster::publishPlayerState
+        );
+    }
+
+    private Room requireRoom(String roomCode) {
+        Room room = roomsByCode.get(roomCode.toUpperCase());
+        if (room == null) {
+            throw new RoomNotFoundException(roomCode);
+        }
+        return room;
+    }
+
+    private String nextRoomCode() {
+        String code;
+        do {
+            StringBuilder builder = new StringBuilder();
+            for (int index = 0; index < 6; index++) {
+                builder.append(ROOM_CODE_CHARS.charAt(random.nextInt(ROOM_CODE_CHARS.length())));
+            }
+            code = builder.toString();
+        } while (roomsByCode.containsKey(code));
+        return code;
+    }
+}
