@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../models/card.dart' as model;
 import '../../models/room_state.dart';
+import '../../models/table_state.dart';
 import '../../network/api_client.dart';
 import '../../network/live_game_client.dart';
 
@@ -14,27 +16,14 @@ class StartTableScreen extends StatefulWidget {
 }
 
 class _StartTableScreenState extends State<StartTableScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _hostNameController = TextEditingController(text: 'Host');
   final _apiClient = ApiClient();
   bool _isCreating = false;
 
-  @override
-  void dispose() {
-    _hostNameController.dispose();
-    super.dispose();
-  }
-
   Future<void> _createRoom() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
     setState(() => _isCreating = true);
-    final hostName = _hostNameController.text.trim();
 
     try {
-      final response = await _apiClient.createRoom(hostName);
+      final response = await _apiClient.createRoom();
       if (!mounted) {
         return;
       }
@@ -43,6 +32,7 @@ class _StartTableScreenState extends State<StartTableScreen> {
         MaterialPageRoute<void>(
           builder: (_) => TableDisplayScreen(
             initialRoom: RoomState.fromResponse(response),
+            administratorId: response['administratorId']?.toString() ?? '',
           ),
         ),
       );
@@ -69,34 +59,16 @@ class _StartTableScreenState extends State<StartTableScreen> {
           padding: const EdgeInsets.all(24),
           children: [
             Text(
-              'Create a room for the table display.',
+              'Create a public table display.',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
             Text(
-              'Share the room code or QR placeholder with players once the room is ready.',
+              'This device administers the room but does not occupy a seat. '
+              'Everyone who wants to play joins through Player Mode.',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 24),
-            Form(
-              key: _formKey,
-              child: TextFormField(
-                controller: _hostNameController,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  labelText: 'Host display name',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Enter a host name';
-                  }
-                  return null;
-                },
-                onFieldSubmitted: (_) => _isCreating ? null : _createRoom(),
-              ),
-            ),
-            const SizedBox(height: 20),
             FilledButton(
               onPressed: _isCreating ? null : _createRoom,
               child: Text(_isCreating ? 'Creating...' : 'Create Room'),
@@ -112,19 +84,24 @@ class TableDisplayScreen extends StatefulWidget {
   const TableDisplayScreen({
     super.key,
     required this.initialRoom,
+    required this.administratorId,
   });
 
   final RoomState initialRoom;
+  final String administratorId;
 
   @override
   State<TableDisplayScreen> createState() => _TableDisplayScreenState();
 }
 
 class _TableDisplayScreenState extends State<TableDisplayScreen> {
-  final _liveGameClient = LiveGameClient();
+  final _roomLiveClient = LiveGameClient();
+  final _tableLiveClient = LiveGameClient();
   final _apiClient = ApiClient();
   StreamSubscription<RoomState>? _roomSubscription;
+  StreamSubscription<TableState>? _tableSubscription;
   late RoomState _room;
+  TableState? _table;
   String? _connectionError;
   String? _startError;
   bool _isStartingHand = false;
@@ -134,17 +111,20 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
     super.initState();
     _room = widget.initialRoom;
     _subscribeToRoom();
+    _subscribeToTable();
   }
 
   @override
   void dispose() {
     _roomSubscription?.cancel();
-    unawaited(_liveGameClient.close());
+    _tableSubscription?.cancel();
+    unawaited(_roomLiveClient.close());
+    unawaited(_tableLiveClient.close());
     super.dispose();
   }
 
   void _subscribeToRoom() {
-    _roomSubscription = _liveGameClient.subscribeToRoom(_room.code).listen(
+    _roomSubscription = _roomLiveClient.subscribeToRoom(_room.code).listen(
       (room) {
         if (!mounted) {
           return;
@@ -169,13 +149,32 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
     );
   }
 
+  void _subscribeToTable() {
+    _tableSubscription = _tableLiveClient.subscribeToTable(_room.code).listen(
+      (table) {
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _table = table;
+          _connectionError = null;
+        });
+      },
+      onError: (Object error) {
+        if (mounted) {
+          setState(() => _connectionError = error.toString());
+        }
+      },
+    );
+  }
+
   Future<void> _startHand() async {
     setState(() {
       _isStartingHand = true;
       _startError = null;
     });
     try {
-      await _apiClient.startHand(_room.code);
+      await _apiClient.startHand(_room.code, widget.administratorId);
     } catch (error) {
       if (!mounted) {
         return;
@@ -190,8 +189,18 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final table = _table;
+    if (table != null) {
+      return _LiveTableScaffold(
+        table: table,
+        isStartingHand: _isStartingHand,
+        startError: _startError,
+        onStartNextHand: table.handComplete ? _startHand : null,
+      );
+    }
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Table Waiting Room')),
+      appBar: AppBar(title: const Text('Table Administration')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
@@ -245,6 +254,183 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LiveTableScaffold extends StatelessWidget {
+  const _LiveTableScaffold({
+    required this.table,
+    required this.isStartingHand,
+    required this.startError,
+    required this.onStartNextHand,
+  });
+
+  final TableState table;
+  final bool isStartingHand;
+  final String? startError;
+  final VoidCallback? onStartNextHand;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Table ${table.roomCode}'),
+        automaticallyImplyLeading: false,
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _TableMetric(label: 'Street', value: table.street.toUpperCase()),
+                _TableMetric(label: 'Pot', value: '${table.pot}'),
+                _TableMetric(label: 'Current bet', value: '${table.currentBet}'),
+                _TableMetric(
+                  label: 'Blinds',
+                  value: '${table.smallBlind}/${table.bigBlind}',
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Community cards',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  ...table.communityCards.map((card) => _PublicCard(card: card)),
+                  ...List.generate(
+                    5 - table.communityCards.length,
+                    (_) => const _EmptyCard(),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+            if (table.winnerSummary != null) ...[
+              Card(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Text(
+                    table.winnerSummary!,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+            Text('Players', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            ...table.players.map(
+              (player) => Card(
+                color: player.acting
+                    ? Theme.of(context).colorScheme.secondaryContainer
+                    : null,
+                child: ListTile(
+                  leading: CircleAvatar(
+                    child: Text(player.name.characters.first.toUpperCase()),
+                  ),
+                  title: Text(player.name),
+                  subtitle: Text(
+                    player.folded
+                        ? 'Folded'
+                        : '${player.chips} chips | Bet ${player.streetBet}',
+                  ),
+                  trailing: Wrap(
+                    spacing: 8,
+                    children: [
+                      if (player.id == table.dealerButtonPlayerId)
+                        const Chip(label: Text('Dealer')),
+                      if (player.acting) const Chip(label: Text('Acting')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (table.handComplete) ...[
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: isStartingHand ? null : onStartNextHand,
+                child: Text(isStartingHand ? 'Starting...' : 'Start Next Hand'),
+              ),
+            ],
+            if (startError != null) ...[
+              const SizedBox(height: 12),
+              _ConnectionErrorBanner(message: startError!),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TableMetric extends StatelessWidget {
+  const _TableMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        Text(value, style: Theme.of(context).textTheme.headlineSmall),
+      ],
+    );
+  }
+}
+
+class _PublicCard extends StatelessWidget {
+  const _PublicCard({required this.card});
+
+  final model.Card card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 70,
+      height: 94,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.black26),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(
+        '${card.rankSymbol}${card.suitSymbol}',
+        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: card.isRed ? Colors.red.shade700 : Colors.black87,
+              fontWeight: FontWeight.bold,
+            ),
+      ),
+    );
+  }
+}
+
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 70,
+      height: 94,
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(9),
       ),
     );
   }

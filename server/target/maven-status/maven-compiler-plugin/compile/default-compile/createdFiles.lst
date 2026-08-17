@@ -2,6 +2,7 @@ com\whosthepot\game\PokerHandEvaluator$1.class
 com\whosthepot\game\PokerHandRank.class
 com\whosthepot\game\RoomEventBroadcaster.class
 com\whosthepot\room\RoomService.class
+com\whosthepot\room\StartHandRequest.class
 com\whosthepot\game\HandState.class
 com\whosthepot\room\PlayerSeat.class
 com\whosthepot\game\HandState$1.class
@@ -29,6 +30,7 @@ com\whosthepot\game\PokerHandEvaluator.class
 com\whosthepot\game\Card$Rank.class
 com\whosthepot\game\Card$Suit.class
 com\whosthepot\room\CreateRoomRequest.class
+com\whosthepot\config\CorsConfig.class
 com\whosthepot\config\WebSocketConfig.class
 com\whosthepot\game\PlayerGameState.class
 com\whosthepot\room\CreateRoomResponse.class

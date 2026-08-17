@@ -8,7 +8,7 @@ import '../models/room_state.dart';
 import '../models/table_state.dart';
 
 class LiveGameClient {
-  LiveGameClient({this.websocketUrl = 'ws://localhost:8080/ws'});
+  LiveGameClient({this.websocketUrl = 'ws://localhost:8081/ws'});
 
   final String websocketUrl;
   WebSocketChannel? _channel;

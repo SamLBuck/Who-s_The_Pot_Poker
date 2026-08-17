@@ -1,12 +1,12 @@
 # Who's the Pot - MVP Spec
 
-Who's the Pot is a casual same-room poker tool for friends.
+Who's the Pot is a same-room poker tool for friends.
 
 ## Core product idea
 
 One phone acts as the public table display. Other phones act as private player controllers.
 
-The goal is low-friction casual poker, not a realistic casino platform.
+The goal is low-friction poker, not a realistic casino platform.
 
 ## MVP constraints
 
@@ -106,7 +106,6 @@ Do not build:
 - Public lobbies.
 - User accounts.
 - Friend lists.
-- Chat.
 - Tournaments.
 - Ranked play.
 - Cosmetics.
@@ -117,7 +116,7 @@ Do not build:
 
 ## Design tone
 
-The app should feel like a casual party/home-game tool, not a gambling platform.
+The app should feel like a party/home-game tool, not a gambling platform.
 
 Prioritize:
 

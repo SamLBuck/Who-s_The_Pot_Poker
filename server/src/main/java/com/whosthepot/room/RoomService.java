@@ -22,13 +22,12 @@ public class RoomService {
 
     public CreateRoomResponse createRoom(CreateRoomRequest request) {
         String roomCode = nextRoomCode();
-        String hostPlayerId = UUID.randomUUID().toString();
-        Room room = new Room(roomCode);
-        room.addPlayer(new PlayerSeat(hostPlayerId, request.hostName(), STARTING_CHIPS));
+        String administratorId = UUID.randomUUID().toString();
+        Room room = new Room(roomCode, administratorId);
         roomsByCode.put(roomCode, room);
         PublicRoomView publicRoom = room.publicView();
         roomEventBroadcaster.publishRoomState(publicRoom);
-        return new CreateRoomResponse(roomCode, hostPlayerId, publicRoom);
+        return new CreateRoomResponse(roomCode, administratorId, publicRoom);
     }
 
     public JoinRoomResponse joinRoom(JoinRoomRequest request) {
@@ -48,10 +47,19 @@ public class RoomService {
         return requireRoom(roomCode).publicView();
     }
 
-    public void startHand(String roomCode) {
+    public void startHand(String roomCode, String administratorId) {
         Room room = requireRoom(roomCode);
+        room.requireAdministrator(administratorId);
         room.startHand(random);
         publishGameState(room);
+    }
+
+    public com.whosthepot.game.PublicTableState currentTableState(String roomCode) {
+        return requireRoom(roomCode).currentTableState();
+    }
+
+    public com.whosthepot.game.PrivatePlayerState currentPlayerState(String roomCode, String playerId) {
+        return requireRoom(roomCode).currentPlayerState(playerId);
     }
 
     public void dealFlop(String roomCode) {

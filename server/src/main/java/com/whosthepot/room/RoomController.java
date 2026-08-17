@@ -36,8 +36,11 @@ public class RoomController {
     }
 
     @PostMapping("/rooms/{roomCode}/hand/start")
-    public HandActionResponse startHand(@PathVariable String roomCode) {
-        roomService.startHand(roomCode);
+    public HandActionResponse startHand(
+            @PathVariable String roomCode,
+            @Valid @RequestBody StartHandRequest request
+    ) {
+        roomService.startHand(roomCode, request.administratorId());
         return new HandActionResponse(roomCode.toUpperCase(), "start");
     }
 

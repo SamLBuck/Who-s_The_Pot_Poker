@@ -1,6 +1,6 @@
 # Who's the Pot
 
-Who's the Pot is a casual same-room Texas Hold'em tool for friends.
+Who's the Pot is  same-room Texas Hold'em tool for friends.
 
 One phone acts as the public table display. Other phones act as private player
 controllers. The MVP uses private rooms, fake chips, no accounts, and in-memory
@@ -41,8 +41,8 @@ flutter run
 Default local backend URL:
 
 ```text
-http://localhost:8080
-ws://localhost:8080/ws
+http://localhost:8081
+ws://localhost:8081/ws
 ```
 
 This README would normally document whatever steps are necessary to get your application up and running.
@@ -66,3 +66,4 @@ This README would normally document whatever steps are necessary to get your app
 
 * Repo owner or admin
 * Other community or team contact
+cd a

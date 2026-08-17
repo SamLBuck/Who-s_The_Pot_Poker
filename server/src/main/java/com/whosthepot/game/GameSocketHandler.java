@@ -51,12 +51,20 @@ public class GameSocketHandler extends TextWebSocketHandler {
                     roomEventBroadcaster.subscribe(session, roomCode);
                     roomEventBroadcaster.sendRoomState(session, room);
                 }
-                case "subscribe_table" -> roomEventBroadcaster.subscribeTable(session, roomCode);
+                case "subscribe_table" -> subscribeTable(session, roomCode);
                 case "subscribe_player" -> subscribePlayer(session, payload, room);
                 default -> roomEventBroadcaster.sendError(session, "Unsupported WebSocket message type.");
             }
         } catch (RoomNotFoundException exception) {
             roomEventBroadcaster.sendError(session, exception.getMessage());
+        }
+    }
+
+    private void subscribeTable(WebSocketSession session, String roomCode) {
+        roomEventBroadcaster.subscribeTable(session, roomCode);
+        PublicTableState tableState = roomService.currentTableState(roomCode);
+        if (tableState != null) {
+            roomEventBroadcaster.sendTableState(session, tableState);
         }
     }
 
@@ -74,6 +82,10 @@ public class GameSocketHandler extends TextWebSocketHandler {
         }
 
         roomEventBroadcaster.subscribePlayer(session, room.code(), playerId);
+        PrivatePlayerState playerState = roomService.currentPlayerState(room.code(), playerId);
+        if (playerState != null) {
+            roomEventBroadcaster.sendPlayerState(session, playerState);
+        }
     }
 
     @Override

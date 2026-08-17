@@ -11,13 +11,15 @@ import java.util.function.Consumer;
 
 public class Room {
     private final String code;
+    private final String administratorId;
     private final List<PlayerSeat> players = new ArrayList<>();
     private HandState handState;
     private int dealerButtonIndex = -1;
     private boolean completedHandApplied;
 
-    public Room(String code) {
+    public Room(String code, String administratorId) {
         this.code = code;
+        this.administratorId = administratorId;
     }
 
     public String code() {
@@ -29,6 +31,9 @@ public class Room {
     }
 
     public synchronized void startHand(SecureRandom random) {
+        if (handState != null && !handState.handComplete()) {
+            throw new IllegalStateException("A hand is already in progress.");
+        }
         if (players.size() < 2) {
             throw new IllegalStateException("At least two players are required to start a hand.");
         }
@@ -37,6 +42,26 @@ public class Room {
         }
         handState = HandState.start(players, random, dealerButtonIndex);
         completedHandApplied = false;
+    }
+
+    public synchronized void requireAdministrator(String candidateAdministratorId) {
+        if (!administratorId.equals(candidateAdministratorId)) {
+            throw new IllegalArgumentException("Only the table administrator can start a hand.");
+        }
+    }
+
+    public synchronized PublicTableState currentTableState() {
+        return handState == null ? null : handState.publicTableState(code);
+    }
+
+    public synchronized PrivatePlayerState currentPlayerState(String playerId) {
+        if (handState == null) {
+            return null;
+        }
+        return handState.privatePlayerStates(code).stream()
+                .filter(state -> state.playerId().equals(playerId))
+                .findFirst()
+                .orElse(null);
     }
 
     public synchronized void act(String playerId, BettingAction action, int amount) {

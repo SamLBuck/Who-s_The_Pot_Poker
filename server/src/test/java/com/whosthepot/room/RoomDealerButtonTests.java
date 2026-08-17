@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class RoomDealerButtonTests {
     @Test
     void rotatesDealerButtonForTheNextHandAfterHandCompletes() {
-        Room room = new Room("ROOM");
+        Room room = new Room("ROOM", "admin");
         room.addPlayer(new PlayerSeat("p1", "Ava", 1000));
         room.addPlayer(new PlayerSeat("p2", "Ben", 1000));
         room.addPlayer(new PlayerSeat("p3", "Cam", 1000));

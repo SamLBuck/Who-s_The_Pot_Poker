@@ -73,6 +73,14 @@ public class RoomEventBroadcaster {
         publishTo(tableSessionsByRoom.get(tableState.roomCode()), payload);
     }
 
+    public void sendTableState(WebSocketSession session, PublicTableState tableState) {
+        try {
+            send(session, objectMapper.writeValueAsString(new TableStateMessage(tableState)));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Unable to encode table state", exception);
+        }
+    }
+
     public void publishPlayerState(PrivatePlayerState playerState) {
         String payload;
         try {
@@ -82,6 +90,14 @@ public class RoomEventBroadcaster {
         }
 
         publishTo(playerSessionsByRoomAndPlayer.get(playerKey(playerState.roomCode(), playerState.playerId())), payload);
+    }
+
+    public void sendPlayerState(WebSocketSession session, PrivatePlayerState playerState) {
+        try {
+            send(session, objectMapper.writeValueAsString(new PlayerStateMessage(playerState)));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Unable to encode player state", exception);
+        }
     }
 
     private void removeSession(

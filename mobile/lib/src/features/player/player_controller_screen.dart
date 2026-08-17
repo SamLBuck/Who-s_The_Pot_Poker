@@ -323,6 +323,156 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
   }
 }
 
+class _HoleCardsView extends StatelessWidget {
+  const _HoleCardsView({required this.state});
+
+  final PrivatePlayerState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Your cards', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        Row(
+          children: state.holeCards
+              .map((card) => Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: _PlayingCard(card: card),
+                  ))
+              .toList(),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '${state.street.toUpperCase()}  •  ${state.chips} chips  •  Pot ${state.pot}',
+        ),
+        if (state.folded) const Text('You folded this hand.'),
+      ],
+    );
+  }
+}
+
+class _PlayingCard extends StatelessWidget {
+  const _PlayingCard({required this.card});
+
+  final model.Card card;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 72,
+      height: 96,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.black26),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Text(
+        '${card.rankSymbol}${card.suitSymbol}',
+        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: card.isRed ? Colors.red.shade700 : Colors.black87,
+              fontWeight: FontWeight.bold,
+            ),
+      ),
+    );
+  }
+}
+
+class _ActionPanel extends StatelessWidget {
+  const _ActionPanel({
+    required this.state,
+    required this.isActing,
+    required this.onAction,
+  });
+
+  final PrivatePlayerState state;
+  final bool isActing;
+  final Future<void> Function(String action, {int amount}) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final canCheck = state.amountToCall == 0;
+    final controlsEnabled = state.acting &&
+        !state.handComplete &&
+        !state.folded &&
+        !isActing;
+    final status = state.handComplete
+        ? 'Hand complete. Waiting for the next hand.'
+        : state.folded
+            ? 'You folded. Waiting for the hand to finish.'
+            : state.acting
+                ? canCheck
+                    ? 'It is your turn. You may check or bet.'
+                    : 'It is your turn. Call ${state.amountToCall} chips, raise, or fold.'
+                : 'Waiting for your turn.';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Your action', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(status),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: controlsEnabled ? () => onAction('FOLD') : null,
+              child: const Text('Fold'),
+            ),
+            FilledButton.tonal(
+              onPressed: controlsEnabled
+                  ? () => onAction(canCheck ? 'CHECK' : 'CALL')
+                  : null,
+              child: Text(canCheck ? 'Check' : 'Call ${state.amountToCall}'),
+            ),
+            FilledButton(
+              onPressed: controlsEnabled ? () => _chooseAmount(context) : null,
+              child: Text(canCheck ? 'Bet' : 'Raise'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _chooseAmount(BuildContext context) async {
+    final controller = TextEditingController();
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(state.amountToCall == 0 ? 'Bet amount' : 'Raise to'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Total street bet'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, int.tryParse(controller.text)),
+            child: const Text('Submit'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (amount != null && amount > 0) {
+      await onAction(state.amountToCall == 0 ? 'BET' : 'RAISE', amount: amount);
+    }
+  }
+}
+
 class _ConnectionErrorBanner extends StatelessWidget {
   const _ConnectionErrorBanner({required this.message});
 

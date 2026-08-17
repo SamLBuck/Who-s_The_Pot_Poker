@@ -3,17 +3,17 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ApiClient {
-  ApiClient({http.Client? httpClient, this.baseUrl = 'http://localhost:8080'})
+  ApiClient({http.Client? httpClient, this.baseUrl = 'http://localhost:8081'})
       : _httpClient = httpClient ?? http.Client();
 
   final http.Client _httpClient;
   final String baseUrl;
 
-  Future<Map<String, dynamic>> createRoom(String hostName) async {
+  Future<Map<String, dynamic>> createRoom() async {
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/rooms'),
       headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode({'hostName': hostName}),
+      body: jsonEncode({'hostName': 'Table administrator'}),
     );
     return _decode(response);
   }
@@ -28,10 +28,12 @@ class ApiClient {
     return _decode(response);
   }
 
-  Future<Map<String, dynamic>> startHand(String roomCode) async {
+  Future<Map<String, dynamic>> startHand(
+      String roomCode, String administratorId) async {
     final response = await _httpClient.post(
       Uri.parse('$baseUrl/api/rooms/$roomCode/hand/start'),
       headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'administratorId': administratorId}),
     );
     return _decode(response);
   }

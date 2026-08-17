@@ -302,7 +302,7 @@ public class Network extends Construct {
 
     IApplicationTargetGroup dummyTargetGroup = ApplicationTargetGroup.Builder.create(this, "defaultTargetGroup")
       .vpc(vpc)
-      .port(8080)
+      .port(8081)
       .protocol(ApplicationProtocol.HTTP)
       .targetGroupName(prefixWithEnvironmentName("noop-tg"))
       .targetType(TargetType.IP)

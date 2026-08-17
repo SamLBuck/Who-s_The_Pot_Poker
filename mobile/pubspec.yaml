@@ -1,5 +1,5 @@
 name: whos_the_pot
-description: Casual same-room Texas Hold'em with one public table display and private player controllers.
+description: same-room Texas Hold'em with one public table display and private player controllers.
 publish_to: "none"
 version: 0.1.0+1
 
