@@ -34,13 +34,19 @@ public class Room {
         if (handState != null && !handState.handComplete()) {
             throw new IllegalStateException("A hand is already in progress.");
         }
-        if (players.size() < 2) {
+        List<PlayerSeat> eligible = players.stream()
+                .filter(player -> player.chips() > HandState.DEFAULT_BIG_BLIND)
+                .toList();
+        if (eligible.size() < 2) {
             throw new IllegalStateException("At least two players are required to start a hand.");
         }
         if (dealerButtonIndex == -1) {
             dealerButtonIndex = 0;
         }
-        handState = HandState.start(players, random, dealerButtonIndex);
+        PlayerSeat dealer = players.get(dealerButtonIndex % players.size());
+        int eligibleDealerIndex = eligible.indexOf(dealer);
+        if (eligibleDealerIndex < 0) eligibleDealerIndex = 0;
+        handState = HandState.start(eligible, random, eligibleDealerIndex);
         completedHandApplied = false;
     }
 
@@ -69,6 +75,24 @@ public class Room {
         hand.act(playerId, action, amount);
         applyCompletedHandIfNeeded(hand);
     }
+
+    public synchronized void act(BettingActionRequest request) {
+        HandState hand = requireHand();
+        try {
+            hand.act(request.playerId(), request.handId(), request.actionVersion(), request.action(), request.amount());
+        } catch (IllegalArgumentException exception) {
+            String message = exception.getMessage();
+            String code = message.contains("stale") ? "STALE_ACTION"
+                    : message.contains("turn") ? "OUT_OF_TURN"
+                    : message.contains("amount") || message.contains("Raise") || message.contains("Bet") ? "INVALID_AMOUNT"
+                    : "ILLEGAL_ACTION";
+            throw new HandActionException(code, message, hand.handId(), hand.actionVersion());
+        }
+        applyCompletedHandIfNeeded(hand);
+    }
+
+    public synchronized String currentHandId() { return requireHand().handId(); }
+    public synchronized long currentActionVersion() { return requireHand().actionVersion(); }
 
     public synchronized void dealFlop() {
         requireHand().dealFlop();
@@ -110,9 +134,12 @@ public class Room {
         var finalStacksByPlayerId = hand.finalStacksByPlayerId();
         for (int index = 0; index < players.size(); index++) {
             PlayerSeat player = players.get(index);
-            players.set(index, new PlayerSeat(player.id(), player.name(), finalStacksByPlayerId.get(player.id())));
+            players.set(index, new PlayerSeat(player.id(), player.name(),
+                    finalStacksByPlayerId.getOrDefault(player.id(), player.chips())));
         }
-        dealerButtonIndex = (dealerButtonIndex + 1) % players.size();
+        do {
+            dealerButtonIndex = (dealerButtonIndex + 1) % players.size();
+        } while (players.get(dealerButtonIndex).chips() <= HandState.DEFAULT_BIG_BLIND);
         completedHandApplied = true;
     }
 }

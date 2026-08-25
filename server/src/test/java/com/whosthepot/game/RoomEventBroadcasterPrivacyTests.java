@@ -19,6 +19,13 @@ import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 class RoomEventBroadcasterPrivacyTests {
+    @Test
+    void publicStateShapeHasNoHoleCardsProperty() throws Exception {
+        var fields = java.util.Arrays.stream(PublicTableState.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName)
+                .toList();
+        assertThat(fields).doesNotContain("holeCards");
+    }
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test

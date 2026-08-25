@@ -53,7 +53,7 @@ public class PlayerGameState {
         if (chips <= 0) {
             return;
         }
-        if (chips > stack) {
+        if (chips >= stack) {
             throw new IllegalArgumentException("All-in and side pots are not supported yet.");
         }
         stack -= chips;

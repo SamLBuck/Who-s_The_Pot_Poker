@@ -45,6 +45,8 @@ class LiveGameClient {
   }
 
   Stream<TableState> subscribeToTable(String roomCode) {
+    String? latestHandId;
+    var latestVersion = -1;
     unawaited(close());
     _channel = WebSocketChannel.connect(Uri.parse(websocketUrl));
     _channel!.sink.add(jsonEncode({
@@ -62,7 +64,13 @@ class LiveGameClient {
         case 'table_state':
           final table = decoded['table'];
           if (table is Map<String, dynamic>) {
-            return Stream.value(TableState.fromJson(table));
+            final state = TableState.fromJson(table);
+            if (state.handId == latestHandId && state.actionVersion < latestVersion) {
+              return const Stream<TableState>.empty();
+            }
+            latestHandId = state.handId;
+            latestVersion = state.actionVersion;
+            return Stream.value(state);
           }
           throw const RoomSocketException(
               'Table update was missing table data.');
@@ -78,6 +86,8 @@ class LiveGameClient {
 
   Stream<PrivatePlayerState> subscribeToPlayer(
       String roomCode, String playerId) {
+    String? latestHandId;
+    var latestVersion = -1;
     unawaited(close());
     _channel = WebSocketChannel.connect(Uri.parse(websocketUrl));
     _channel!.sink.add(jsonEncode({
@@ -96,7 +106,13 @@ class LiveGameClient {
         case 'player_state':
           final player = decoded['player'];
           if (player is Map<String, dynamic>) {
-            return Stream.value(PrivatePlayerState.fromJson(player));
+            final state = PrivatePlayerState.fromJson(player);
+            if (state.handId == latestHandId && state.actionVersion < latestVersion) {
+              return const Stream<PrivatePlayerState>.empty();
+            }
+            latestHandId = state.handId;
+            latestVersion = state.actionVersion;
+            return Stream.value(state);
           }
           throw const RoomSocketException(
               'Player update was missing player data.');

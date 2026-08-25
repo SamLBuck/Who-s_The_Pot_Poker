@@ -1,6 +1,7 @@
 com\whosthepot\game\HandStateShowdownTests.class
 com\whosthepot\room\RoomAdministratorTests.class
 com\whosthepot\WhosThePotApplicationTests.class
+com\whosthepot\game\HandStateActionOpportunityTests.class
 com\whosthepot\room\RoomDealerButtonTests.class
 com\whosthepot\game\HandStateBettingTests.class
 com\whosthepot\game\PokerHandEvaluatorTests.class

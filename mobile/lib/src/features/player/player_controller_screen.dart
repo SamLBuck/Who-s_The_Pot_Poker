@@ -236,6 +236,8 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
       await _apiClient.act(
         roomCode: _room.code,
         playerId: widget.playerId,
+        handId: _privateState!.handId,
+        actionVersion: _privateState!.actionVersion,
         action: action,
         amount: amount,
       );
@@ -396,8 +398,9 @@ class _ActionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canCheck = state.amountToCall == 0;
-    final controlsEnabled = state.acting &&
+    final opportunity = state.actionOpportunity;
+    final canCheck = opportunity?.legalActions.contains('CHECK') == true;
+    final controlsEnabled = state.acting && opportunity != null &&
         !state.handComplete &&
         !state.folded &&
         !isActing;
@@ -423,17 +426,26 @@ class _ActionPanel extends StatelessWidget {
           runSpacing: 8,
           children: [
             OutlinedButton(
-              onPressed: controlsEnabled ? () => onAction('FOLD') : null,
+              onPressed: controlsEnabled &&
+                      opportunity?.legalActions.contains('FOLD') == true
+                  ? () => onAction('FOLD')
+                  : null,
               child: const Text('Fold'),
             ),
             FilledButton.tonal(
-              onPressed: controlsEnabled
+              onPressed: controlsEnabled &&
+                      (opportunity?.legalActions.contains('CHECK') == true ||
+                          opportunity?.legalActions.contains('CALL') == true)
                   ? () => onAction(canCheck ? 'CHECK' : 'CALL')
                   : null,
               child: Text(canCheck ? 'Check' : 'Call ${state.amountToCall}'),
             ),
             FilledButton(
-              onPressed: controlsEnabled ? () => _chooseAmount(context) : null,
+              onPressed: controlsEnabled &&
+                      (opportunity?.legalActions.contains('BET') == true ||
+                          opportunity?.legalActions.contains('RAISE') == true)
+                  ? () => _chooseAmount(context)
+                  : null,
               child: Text(canCheck ? 'Bet' : 'Raise'),
             ),
           ],
@@ -452,7 +464,12 @@ class _ActionPanel extends StatelessWidget {
           controller: controller,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Total street bet'),
+          decoration: InputDecoration(
+            labelText: 'Total street bet',
+            helperText: state.actionOpportunity?.minimumTarget == null
+                ? null
+                : '${state.actionOpportunity!.minimumTarget}-${state.actionOpportunity!.maximumTarget}',
+          ),
         ),
         actions: [
           TextButton(
@@ -467,7 +484,10 @@ class _ActionPanel extends StatelessWidget {
       ),
     );
     controller.dispose();
-    if (amount != null && amount > 0) {
+    final opportunity = state.actionOpportunity;
+    if (amount != null && opportunity != null &&
+        amount >= (opportunity.minimumTarget ?? 1) &&
+        amount <= (opportunity.maximumTarget ?? amount)) {
       await onAction(state.amountToCall == 0 ? 'BET' : 'RAISE', amount: amount);
     }
   }

@@ -35,6 +35,8 @@ class PublicPlayerGameState {
 class TableState {
   const TableState({
     required this.roomCode,
+    required this.handId,
+    required this.actionVersion,
     required this.players,
     required this.communityCards,
     required this.street,
@@ -49,9 +51,12 @@ class TableState {
     required this.winnerPlayerIds,
     required this.winnerSummary,
     required this.limitation,
+    this.result,
   });
 
   final String roomCode;
+  final String handId;
+  final int actionVersion;
   final List<PublicPlayerGameState> players;
   final List<Card> communityCards;
   final String street;
@@ -66,6 +71,7 @@ class TableState {
   final List<String> winnerPlayerIds;
   final String? winnerSummary;
   final String? limitation;
+  final Map<String, dynamic>? result;
 
   factory TableState.fromJson(Map<String, dynamic> json) {
     final players = json['players'];
@@ -74,6 +80,8 @@ class TableState {
 
     return TableState(
       roomCode: json['roomCode']?.toString() ?? '',
+      handId: json['handId']?.toString() ?? '',
+      actionVersion: (json['actionVersion'] as num?)?.toInt() ?? 0,
       players: players is List
           ? players
               .whereType<Map<String, dynamic>>()
@@ -100,6 +108,7 @@ class TableState {
           : const [],
       winnerSummary: json['winnerSummary']?.toString(),
       limitation: json['limitation']?.toString(),
+      result: json['result'] is Map<String, dynamic> ? json['result'] as Map<String, dynamic> : null,
     );
   }
 }

@@ -1,10 +1,12 @@
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\config\CorsConfig.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\config\WebSocketConfig.java
+C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\ActionOpportunity.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\BettingAction.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\BettingStreet.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\Card.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\Deck.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\GameSocketHandler.java
+C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\HandResult.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\HandState.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\PlayerGameState.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\game\PokerHandEvaluator.java
@@ -17,6 +19,7 @@ C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\room\BettingActi
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\room\CreateRoomRequest.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\room\CreateRoomResponse.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\room\ErrorResponse.java
+C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\room\HandActionException.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\room\HandActionResponse.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\room\HealthResponse.java
 C:\Code\Who-s_The_Pot_Poker\server\src\main\java\com\whosthepot\room\JoinRoomRequest.java

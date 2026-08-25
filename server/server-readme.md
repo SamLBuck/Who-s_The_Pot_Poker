@@ -15,6 +15,9 @@ Betting limitation:
 - All-in and side pots are not implemented yet.
 - Betting actions that require more chips than the player has are rejected instead of creating an all-in state.
 - For `BET` and `RAISE`, the request `amount` is the target total bet for the current betting round.
+- Every action includes the server-issued `handId` and `actionVersion`; stale, duplicate, and reordered actions are rejected without a broadcast or state change.
+- Betting streets advance automatically when action is complete. Clients cannot manually deal community cards.
+- Calls, bets, and raises that would exhaust a stack are rejected because all-in and side-pot play is outside the MVP.
 
 Run locally:
 

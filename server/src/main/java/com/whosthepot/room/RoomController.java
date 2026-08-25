@@ -40,26 +40,7 @@ public class RoomController {
             @PathVariable String roomCode,
             @Valid @RequestBody StartHandRequest request
     ) {
-        roomService.startHand(roomCode, request.administratorId());
-        return new HandActionResponse(roomCode.toUpperCase(), "start");
-    }
-
-    @PostMapping("/rooms/{roomCode}/hand/flop")
-    public HandActionResponse dealFlop(@PathVariable String roomCode) {
-        roomService.dealFlop(roomCode);
-        return new HandActionResponse(roomCode.toUpperCase(), "flop");
-    }
-
-    @PostMapping("/rooms/{roomCode}/hand/turn")
-    public HandActionResponse dealTurn(@PathVariable String roomCode) {
-        roomService.dealTurn(roomCode);
-        return new HandActionResponse(roomCode.toUpperCase(), "turn");
-    }
-
-    @PostMapping("/rooms/{roomCode}/hand/river")
-    public HandActionResponse dealRiver(@PathVariable String roomCode) {
-        roomService.dealRiver(roomCode);
-        return new HandActionResponse(roomCode.toUpperCase(), "river");
+        return roomService.startHand(roomCode, request.administratorId());
     }
 
     @PostMapping("/rooms/{roomCode}/hand/action")
@@ -67,7 +48,6 @@ public class RoomController {
             @PathVariable String roomCode,
             @Valid @RequestBody BettingActionRequest request
     ) {
-        roomService.act(roomCode, request);
-        return new HandActionResponse(roomCode.toUpperCase(), request.action().name().toLowerCase());
+        return roomService.actAndRespond(roomCode, request);
     }
 }

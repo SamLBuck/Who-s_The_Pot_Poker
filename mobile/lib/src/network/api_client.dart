@@ -41,6 +41,8 @@ class ApiClient {
   Future<Map<String, dynamic>> act({
     required String roomCode,
     required String playerId,
+    required String handId,
+    required int actionVersion,
     required String action,
     int amount = 0,
   }) async {
@@ -49,6 +51,8 @@ class ApiClient {
       headers: const {'Content-Type': 'application/json'},
       body: jsonEncode({
         'playerId': playerId,
+        'handId': handId,
+        'actionVersion': actionVersion,
         'action': action,
         'amount': amount,
       }),
@@ -58,17 +62,20 @@ class ApiClient {
 
   Map<String, dynamic> _decode(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(response.statusCode, response.body);
+      final decoded = jsonDecode(response.body);
+      throw ApiException(response.statusCode, response.body,
+          decoded is Map<String, dynamic> ? decoded['code']?.toString() : null);
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 }
 
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.body);
+  ApiException(this.statusCode, this.body, [this.code]);
 
   final int statusCode;
   final String body;
+  final String? code;
 
   @override
   String toString() => 'ApiException($statusCode): $body';

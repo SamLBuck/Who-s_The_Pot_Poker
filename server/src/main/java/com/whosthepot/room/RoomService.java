@@ -47,11 +47,12 @@ public class RoomService {
         return requireRoom(roomCode).publicView();
     }
 
-    public void startHand(String roomCode, String administratorId) {
+    public HandActionResponse startHand(String roomCode, String administratorId) {
         Room room = requireRoom(roomCode);
         room.requireAdministrator(administratorId);
         room.startHand(random);
         publishGameState(room);
+        return new HandActionResponse(room.code(), room.currentHandId(), room.currentActionVersion(), "start");
     }
 
     public com.whosthepot.game.PublicTableState currentTableState(String roomCode) {
@@ -82,8 +83,16 @@ public class RoomService {
 
     public void act(String roomCode, BettingActionRequest request) {
         Room room = requireRoom(roomCode);
-        room.act(request.playerId(), request.action(), request.amount());
+        room.act(request);
         publishGameState(room);
+    }
+
+    public HandActionResponse actAndRespond(String roomCode, BettingActionRequest request) {
+        Room room = requireRoom(roomCode);
+        room.act(request);
+        publishGameState(room);
+        return new HandActionResponse(room.code(), room.currentHandId(), request.actionVersion(),
+                request.action().name().toLowerCase());
     }
 
     private void publishGameState(Room room) {

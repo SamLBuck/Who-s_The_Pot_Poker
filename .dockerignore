@@ -1,0 +1,9 @@
+.git/
+**/target/
+**/build/
+**/.dart_tool/
+*.log*
+.env*
+coverage/
+Dockerfile*
+.dockerignore

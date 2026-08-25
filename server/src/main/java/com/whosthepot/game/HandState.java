@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public class HandState {
     public static final int DEFAULT_SMALL_BLIND = 5;
@@ -21,6 +22,8 @@ public class HandState {
     private final int smallBlind;
     private final int bigBlind;
     private final PokerHandEvaluator handEvaluator = new PokerHandEvaluator();
+    private final String handId = UUID.randomUUID().toString();
+    private long actionVersion;
     private BettingStreet street = BettingStreet.PREFLOP;
     private int currentTurnIndex;
     private int currentBet;
@@ -29,6 +32,8 @@ public class HandState {
     private String winnerPlayerId;
     private List<String> winnerPlayerIds = List.of();
     private String winnerSummary;
+    private int lastFullRaiseIncrement;
+    private HandResult result;
 
     private HandState(
             Deck deck,
@@ -77,7 +82,15 @@ public class HandState {
                 DEFAULT_BIG_BLIND
         );
         hand.postBlinds();
+        hand.lastFullRaiseIncrement = hand.bigBlind;
         return hand;
+    }
+
+    public void act(String playerId, String expectedHandId, long expectedActionVersion, BettingAction action, int amount) {
+        if (!handId.equals(expectedHandId) || actionVersion != expectedActionVersion) {
+            throw new IllegalArgumentException("This action opportunity is stale.");
+        }
+        act(playerId, action, amount);
     }
 
     public void act(String playerId, BettingAction action, int amount) {
@@ -100,6 +113,7 @@ public class HandState {
 
         if (activePlayerCount() == 1) {
             completeWithLastActivePlayer();
+            actionVersion++;
             return;
         }
 
@@ -108,6 +122,7 @@ public class HandState {
         } else {
             currentTurnIndex = nextActiveIndex(currentTurnIndex);
         }
+        actionVersion++;
     }
 
     public void dealFlop() {
@@ -152,6 +167,8 @@ public class HandState {
 
         return new PublicTableState(
                 roomCode,
+                handId,
+                actionVersion,
                 publicPlayers,
                 List.copyOf(communityCards),
                 street.name().toLowerCase(),
@@ -165,7 +182,8 @@ public class HandState {
                 winnerPlayerId,
                 winnerPlayerIds,
                 winnerSummary,
-                NO_SIDE_POTS_LIMITATION
+                NO_SIDE_POTS_LIMITATION,
+                result
         );
     }
 
@@ -174,6 +192,8 @@ public class HandState {
                 .map(player -> new PrivatePlayerState(
                         roomCode,
                         player.playerId(),
+                        handId,
+                        actionVersion,
                         List.copyOf(player.holeCards()),
                         List.copyOf(communityCards),
                         street.name().toLowerCase(),
@@ -183,7 +203,9 @@ public class HandState {
                         player.folded(),
                         !handComplete && player.playerId().equals(currentTurnPlayerId()),
                         pot,
-                        handComplete
+                        handComplete,
+                        !handComplete && player.playerId().equals(currentTurnPlayerId()) ? actionOpportunity(player) : null,
+                        result
                 ))
                 .toList();
     }
@@ -195,6 +217,10 @@ public class HandState {
     public int currentBet() {
         return currentBet;
     }
+
+    public String handId() { return handId; }
+
+    public long actionVersion() { return actionVersion; }
 
     public String currentTurnPlayerId() {
         if (handComplete) {
@@ -268,11 +294,12 @@ public class HandState {
         if (currentBet != 0) {
             throw new IllegalArgumentException("Use raise when a bet already exists.");
         }
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Bet amount must be positive.");
+        if (amount < bigBlind) {
+            throw new IllegalArgumentException("Bet must be at least the big blind.");
         }
         commit(player, amount);
         currentBet = amount;
+        lastFullRaiseIncrement = amount;
         markOnlyRaiserActed(player);
     }
 
@@ -280,12 +307,14 @@ public class HandState {
         if (currentBet == 0) {
             throw new IllegalArgumentException("Use bet when no bet exists.");
         }
-        if (amount <= currentBet) {
-            throw new IllegalArgumentException("Raise amount must exceed the current bet.");
+        int increment = amount - currentBet;
+        if (increment < lastFullRaiseIncrement) {
+            throw new IllegalArgumentException("Raise does not meet the minimum full-raise increment.");
         }
         int chipsToCommit = amount - player.streetBet();
         commit(player, chipsToCommit);
         currentBet = amount;
+        lastFullRaiseIncrement = increment;
         markOnlyRaiserActed(player);
     }
 
@@ -329,6 +358,7 @@ public class HandState {
     private void beginStreet(BettingStreet nextStreet) {
         street = nextStreet;
         currentBet = 0;
+        lastFullRaiseIncrement = bigBlind;
         playersById.values().forEach(PlayerGameState::resetForNextStreet);
         currentTurnIndex = nextActiveIndex(dealerIndex);
     }
@@ -345,6 +375,8 @@ public class HandState {
             PlayerGameState winner = requirePlayer(winnerPlayerId);
             winner.awardChips(pot);
             winnerSummary = playerName(winnerPlayerId) + " wins " + pot + " chips.";
+            result = new HandResult("FOLD_WIN", List.of(new HandResult.Award(winnerPlayerId, pot)), winnerSummary,
+                    List.copyOf(communityCards), List.of());
             pot = 0;
         }
         currentTurnIndex = -1;
@@ -379,9 +411,47 @@ public class HandState {
         distributeOddChipsFromDealerLeft(remainder);
 
         winnerSummary = buildWinnerSummary(winnerPlayerIds, bestRank, awardedPot);
+        List<HandResult.Award> awards = new ArrayList<>();
+        for (String winnerId : winnerPlayerIds) {
+            int clockwiseRemainder = oddChipAwardedTo(winnerId, awardedPot % winnerPlayerIds.size()) ? 1 : 0;
+            awards.add(new HandResult.Award(winnerId, share + clockwiseRemainder));
+        }
+        List<HandResult.RevealedHand> reveals = ranksByPlayer.entrySet().stream()
+                .map(entry -> new HandResult.RevealedHand(entry.getKey(), List.copyOf(requirePlayer(entry.getKey()).holeCards()),
+                        handLabel(entry.getValue().category())))
+                .toList();
+        result = new HandResult("SHOWDOWN", awards, winnerSummary, List.copyOf(communityCards), reveals);
         pot = 0;
         handComplete = true;
         currentTurnIndex = -1;
+    }
+
+    private boolean oddChipAwardedTo(String playerId, int remainder) {
+        int index = dealerIndex;
+        while (remainder-- > 0) {
+            do { index = nextSeatIndex(index); } while (!winnerPlayerIds.contains(seats.get(index).id()));
+            if (seats.get(index).id().equals(playerId)) return true;
+        }
+        return false;
+    }
+
+    private ActionOpportunity actionOpportunity(PlayerGameState player) {
+        int toCall = Math.max(0, currentBet - player.streetBet());
+        List<BettingAction> actions = new ArrayList<>();
+        actions.add(BettingAction.FOLD);
+        if (toCall == 0) actions.add(BettingAction.CHECK);
+        if (toCall > 0 && toCall < player.stack()) actions.add(BettingAction.CALL);
+        int maximum = player.streetBet() + player.stack() - 1;
+        Integer minimum = null;
+        if (currentBet == 0 && maximum >= bigBlind) {
+            actions.add(BettingAction.BET);
+            minimum = bigBlind;
+        } else if (currentBet > 0 && maximum >= currentBet + lastFullRaiseIncrement) {
+            actions.add(BettingAction.RAISE);
+            minimum = currentBet + lastFullRaiseIncrement;
+        }
+        return new ActionOpportunity(handId, actionVersion, List.copyOf(actions), toCall, minimum,
+                minimum == null ? null : maximum);
     }
 
     private void distributeOddChipsFromDealerLeft(int remainder) {

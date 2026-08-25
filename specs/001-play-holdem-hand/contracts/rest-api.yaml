@@ -1,0 +1,93 @@
+openapi: 3.0.3
+info:
+  title: Who's the Pot Hand Commands
+  version: 1.0.0
+paths:
+  /api/rooms/{roomCode}/hand/start:
+    post:
+      summary: Start one hand as room host
+      parameters:
+        - $ref: '#/components/parameters/RoomCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [administratorId]
+              properties:
+                administratorId: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Hand started; authoritative snapshots follow
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommandAccepted' }
+        '400': { $ref: '#/components/responses/Rejected' }
+        '403': { $ref: '#/components/responses/Rejected' }
+        '404': { $ref: '#/components/responses/Rejected' }
+        '409': { $ref: '#/components/responses/Rejected' }
+  /api/rooms/{roomCode}/hand/action:
+    post:
+      summary: Submit one intention for the current action opportunity
+      parameters:
+        - $ref: '#/components/parameters/RoomCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionCommand'
+      responses:
+        '200':
+          description: Action accepted exactly once; authoritative snapshots follow
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommandAccepted' }
+        '400': { $ref: '#/components/responses/Rejected' }
+        '404': { $ref: '#/components/responses/Rejected' }
+        '409': { $ref: '#/components/responses/Rejected' }
+components:
+  parameters:
+    RoomCode:
+      name: roomCode
+      in: path
+      required: true
+      schema: { type: string, minLength: 1 }
+  schemas:
+    ActionCommand:
+      type: object
+      required: [playerId, handId, actionVersion, action]
+      properties:
+        playerId: { type: string, minLength: 1 }
+        handId: { type: string, minLength: 1 }
+        actionVersion: { type: integer, minimum: 0 }
+        action: { type: string, enum: [FOLD, CHECK, CALL, BET, RAISE] }
+        amount:
+          type: integer
+          minimum: 1
+          description: Target total street commitment; required for BET and RAISE only
+    CommandAccepted:
+      type: object
+      required: [roomCode, handId, acceptedActionVersion, action]
+      properties:
+        roomCode: { type: string }
+        handId: { type: string }
+        acceptedActionVersion: { type: integer }
+        action: { type: string }
+    CommandRejected:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [ROOM_NOT_FOUND, NOT_HOST, HAND_ALREADY_ACTIVE, INSUFFICIENT_ELIGIBLE_PLAYERS, HAND_NOT_ACTIVE, STALE_ACTION, OUT_OF_TURN, ILLEGAL_ACTION, INVALID_AMOUNT]
+        message: { type: string }
+        currentHandId: { type: string, nullable: true }
+        currentActionVersion: { type: integer, nullable: true }
+  responses:
+    Rejected:
+      description: Command rejected without changing state
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CommandRejected' }
