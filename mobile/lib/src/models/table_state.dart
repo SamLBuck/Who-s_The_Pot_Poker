@@ -41,6 +41,8 @@ class TableState {
     required this.communityCards,
     required this.street,
     required this.dealerButtonPlayerId,
+    required this.smallBlindPlayerId,
+    required this.bigBlindPlayerId,
     required this.currentTurnPlayerId,
     required this.smallBlind,
     required this.bigBlind,
@@ -61,6 +63,8 @@ class TableState {
   final List<Card> communityCards;
   final String street;
   final String? dealerButtonPlayerId;
+  final String? smallBlindPlayerId;
+  final String? bigBlindPlayerId;
   final String? currentTurnPlayerId;
   final int smallBlind;
   final int bigBlind;
@@ -71,7 +75,7 @@ class TableState {
   final List<String> winnerPlayerIds;
   final String? winnerSummary;
   final String? limitation;
-  final Map<String, dynamic>? result;
+  final HandResult? result;
 
   factory TableState.fromJson(Map<String, dynamic> json) {
     final players = json['players'];
@@ -96,6 +100,8 @@ class TableState {
           : const [],
       street: json['street']?.toString() ?? '',
       dealerButtonPlayerId: json['dealerButtonPlayerId']?.toString(),
+      smallBlindPlayerId: json['smallBlindPlayerId']?.toString(),
+      bigBlindPlayerId: json['bigBlindPlayerId']?.toString(),
       currentTurnPlayerId: json['currentTurnPlayerId']?.toString(),
       smallBlind: (json['smallBlind'] as num?)?.toInt() ?? 0,
       bigBlind: (json['bigBlind'] as num?)?.toInt() ?? 0,
@@ -108,7 +114,88 @@ class TableState {
           : const [],
       winnerSummary: json['winnerSummary']?.toString(),
       limitation: json['limitation']?.toString(),
-      result: json['result'] is Map<String, dynamic> ? json['result'] as Map<String, dynamic> : null,
+      result: json['result'] is Map<String, dynamic>
+          ? HandResult.fromJson(json['result'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class HandAward {
+  const HandAward({required this.playerId, required this.chips});
+
+  final String playerId;
+  final int chips;
+
+  factory HandAward.fromJson(Map<String, dynamic> json) => HandAward(
+        playerId: json['playerId']?.toString() ?? '',
+        chips: (json['chips'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class RevealedHand {
+  const RevealedHand({
+    required this.playerId,
+    required this.holeCards,
+    required this.handDescription,
+  });
+
+  final String playerId;
+  final List<Card> holeCards;
+  final String handDescription;
+
+  factory RevealedHand.fromJson(Map<String, dynamic> json) {
+    final cards = json['holeCards'];
+    return RevealedHand(
+      playerId: json['playerId']?.toString() ?? '',
+      holeCards: cards is List
+          ? cards.whereType<Map<String, dynamic>>().map(Card.fromJson).toList()
+          : const [],
+      handDescription: json['handDescription']?.toString() ?? '',
+    );
+  }
+}
+
+class HandResult {
+  const HandResult({
+    required this.completionReason,
+    required this.awards,
+    required this.summary,
+    required this.communityCards,
+    required this.revealedHands,
+  });
+
+  final String completionReason;
+  final List<HandAward> awards;
+  final String summary;
+  final List<Card> communityCards;
+  final List<RevealedHand> revealedHands;
+
+  factory HandResult.fromJson(Map<String, dynamic> json) {
+    final awards = json['awards'];
+    final community = json['communityCards'];
+    final revealed = json['revealedHands'];
+    return HandResult(
+      completionReason: json['completionReason']?.toString() ?? '',
+      awards: awards is List
+          ? awards
+              .whereType<Map<String, dynamic>>()
+              .map(HandAward.fromJson)
+              .toList()
+          : const [],
+      summary: json['summary']?.toString() ?? '',
+      communityCards: community is List
+          ? community
+              .whereType<Map<String, dynamic>>()
+              .map(Card.fromJson)
+              .toList()
+          : const [],
+      revealedHands: revealed is List
+          ? revealed
+              .whereType<Map<String, dynamic>>()
+              .map(RevealedHand.fromJson)
+              .toList()
+          : const [],
     );
   }
 }

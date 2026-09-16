@@ -6,17 +6,20 @@ import '../../models/card.dart' as model;
 import '../../models/room_state.dart';
 import '../../models/table_state.dart';
 import '../../network/api_client.dart';
+import '../../network/connection_service.dart';
 import '../../network/live_game_client.dart';
 
 class StartTableScreen extends StatefulWidget {
-  const StartTableScreen({super.key});
+  const StartTableScreen({super.key, required this.connectionSession});
+
+  final ConnectionSession connectionSession;
 
   @override
   State<StartTableScreen> createState() => _StartTableScreenState();
 }
 
 class _StartTableScreenState extends State<StartTableScreen> {
-  final _apiClient = ApiClient();
+  late final _apiClient = widget.connectionSession.createApiClient();
   bool _isCreating = false;
 
   Future<void> _createRoom() async {
@@ -33,6 +36,7 @@ class _StartTableScreenState extends State<StartTableScreen> {
           builder: (_) => TableDisplayScreen(
             initialRoom: RoomState.fromResponse(response),
             administratorId: response['administratorId']?.toString() ?? '',
+            connectionSession: widget.connectionSession,
           ),
         ),
       );
@@ -85,19 +89,32 @@ class TableDisplayScreen extends StatefulWidget {
     super.key,
     required this.initialRoom,
     required this.administratorId,
+    this.roomUpdates,
+    this.tableUpdates,
+    this.apiClient,
+    this.connectionSession,
   });
 
   final RoomState initialRoom;
   final String administratorId;
+  final Stream<RoomState>? roomUpdates;
+  final Stream<TableState>? tableUpdates;
+  final ApiClient? apiClient;
+  final ConnectionSession? connectionSession;
 
   @override
   State<TableDisplayScreen> createState() => _TableDisplayScreenState();
 }
 
 class _TableDisplayScreenState extends State<TableDisplayScreen> {
-  final _roomLiveClient = LiveGameClient();
-  final _tableLiveClient = LiveGameClient();
-  final _apiClient = ApiClient();
+  late final LiveGameClient? _roomLiveClient = widget.roomUpdates == null
+      ? widget.connectionSession!.createLiveGameClient()
+      : null;
+  late final LiveGameClient? _tableLiveClient = widget.tableUpdates == null
+      ? widget.connectionSession!.createLiveGameClient()
+      : null;
+  late final ApiClient _apiClient =
+      widget.apiClient ?? widget.connectionSession!.createApiClient();
   StreamSubscription<RoomState>? _roomSubscription;
   StreamSubscription<TableState>? _tableSubscription;
   late RoomState _room;
@@ -118,13 +135,15 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
   void dispose() {
     _roomSubscription?.cancel();
     _tableSubscription?.cancel();
-    unawaited(_roomLiveClient.close());
-    unawaited(_tableLiveClient.close());
+    if (_roomLiveClient != null) unawaited(_roomLiveClient.close());
+    if (_tableLiveClient != null) unawaited(_tableLiveClient.close());
     super.dispose();
   }
 
   void _subscribeToRoom() {
-    _roomSubscription = _roomLiveClient.subscribeToRoom(_room.code).listen(
+    _roomSubscription =
+        (widget.roomUpdates ?? _roomLiveClient!.subscribeToRoom(_room.code))
+            .listen(
       (room) {
         if (!mounted) {
           return;
@@ -150,7 +169,9 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
   }
 
   void _subscribeToTable() {
-    _tableSubscription = _tableLiveClient.subscribeToTable(_room.code).listen(
+    _tableSubscription =
+        (widget.tableUpdates ?? _tableLiveClient!.subscribeToTable(_room.code))
+            .listen(
       (table) {
         if (!mounted) {
           return;
@@ -283,12 +304,16 @@ class _LiveTableScaffold extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 40,
+              runSpacing: 16,
               children: [
-                _TableMetric(label: 'Street', value: table.street.toUpperCase()),
-                _TableMetric(label: 'Pot', value: '${table.pot}'),
-                _TableMetric(label: 'Current bet', value: '${table.currentBet}'),
+                _PotMetric(value: table.pot),
+                _TableMetric(
+                    label: 'Street', value: table.street.toUpperCase()),
+                _TableMetric(label: 'Round bet', value: '${table.currentBet}'),
                 _TableMetric(
                   label: 'Blinds',
                   value: '${table.smallBlind}/${table.bigBlind}',
@@ -307,7 +332,12 @@ class _LiveTableScaffold extends StatelessWidget {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  ...table.communityCards.map((card) => _PublicCard(card: card)),
+                  ...table.communityCards.asMap().entries.map(
+                        (entry) => _PublicCard(
+                          key: Key('board-card-${entry.key}'),
+                          card: entry.value,
+                        ),
+                      ),
                   ...List.generate(
                     5 - table.communityCards.length,
                     (_) => const _EmptyCard(),
@@ -330,34 +360,35 @@ class _LiveTableScaffold extends StatelessWidget {
               ),
               const SizedBox(height: 20),
             ],
-            Text('Players', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            ...table.players.map(
-              (player) => Card(
-                color: player.acting
-                    ? Theme.of(context).colorScheme.secondaryContainer
-                    : null,
-                child: ListTile(
-                  leading: CircleAvatar(
-                    child: Text(player.name.characters.first.toUpperCase()),
-                  ),
-                  title: Text(player.name),
-                  subtitle: Text(
-                    player.folded
-                        ? 'Folded'
-                        : '${player.chips} chips | Bet ${player.streetBet}',
-                  ),
-                  trailing: Wrap(
-                    spacing: 8,
-                    children: [
-                      if (player.id == table.dealerButtonPlayerId)
-                        const Chip(label: Text('Dealer')),
-                      if (player.acting) const Chip(label: Text('Acting')),
-                    ],
-                  ),
+            if (table.result != null) ...[
+              Text('Awards', style: Theme.of(context).textTheme.titleMedium),
+              ...table.result!.awards.map(
+                (award) => Text(
+                  '${_playerName(award.playerId)}: +${award.chips} chips',
+                  textAlign: TextAlign.center,
                 ),
               ),
-            ),
+              if (table.result!.revealedHands.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text('Showdown',
+                    style: Theme.of(context).textTheme.titleMedium),
+                ...table.result!.revealedHands.map(
+                  (hand) => Text(
+                    '${_playerName(hand.playerId)}: ${hand.holeCards.map((card) => '${card.rankSymbol}${card.suitSymbol}').join(' ')} — ${hand.handDescription}',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+            ],
+            Text('Players', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            ...table.players.map((player) => _TablePlayerRow(
+                  player: player,
+                  isDealer: player.id == table.dealerButtonPlayerId,
+                  isSmallBlind: player.id == table.smallBlindPlayerId,
+                  isBigBlind: player.id == table.bigBlindPlayerId,
+                )),
             if (table.handComplete) ...[
               const SizedBox(height: 20),
               FilledButton(
@@ -370,6 +401,166 @@ class _LiveTableScaffold extends StatelessWidget {
               _ConnectionErrorBanner(message: startError!),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  String _playerName(String playerId) {
+    for (final player in table.players) {
+      if (player.id == playerId) {
+        return player.name;
+      }
+    }
+    return playerId;
+  }
+}
+
+class _PotMetric extends StatelessWidget {
+  const _PotMetric({required this.value});
+
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Pot, $value chips',
+      child: Container(
+        key: const Key('pot-display'),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+        decoration: BoxDecoration(
+          color: colors.primaryContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('POT', style: Theme.of(context).textTheme.labelLarge),
+            Text(
+              '$value',
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: colors.onPrimaryContainer,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TablePlayerRow extends StatelessWidget {
+  const _TablePlayerRow({
+    required this.player,
+    required this.isDealer,
+    required this.isSmallBlind,
+    required this.isBigBlind,
+  });
+
+  final PublicPlayerGameState player;
+  final bool isDealer;
+  final bool isSmallBlind;
+  final bool isBigBlind;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return AnimatedContainer(
+      key: Key('player-row-${player.id}'),
+      duration: const Duration(milliseconds: 220),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: player.acting ? colors.primaryContainer : colors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: player.acting ? colors.primary : colors.outlineVariant,
+          width: player.acting ? 3 : 1,
+        ),
+        boxShadow: player.acting
+            ? [
+                BoxShadow(
+                    color: colors.primary.withValues(alpha: .18),
+                    blurRadius: 10)
+              ]
+            : null,
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: CircleAvatar(
+          backgroundColor: player.acting ? colors.primary : null,
+          foregroundColor: player.acting ? colors.onPrimary : null,
+          child: Text(player.name.characters.first.toUpperCase()),
+        ),
+        title: Text(
+          player.name,
+          style: player.acting
+              ? const TextStyle(fontWeight: FontWeight.w800)
+              : null,
+        ),
+        subtitle: Text(
+          player.folded
+              ? 'Folded'
+              : '${player.chips} chips  •  ${player.streetBet} committed',
+        ),
+        trailing: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            if (isDealer) const _RoleMarker(label: 'D', tooltip: 'Dealer'),
+            if (isSmallBlind)
+              const _RoleMarker(label: 'SB', tooltip: 'Small Blind'),
+            if (isBigBlind)
+              const _RoleMarker(label: 'BB', tooltip: 'Big Blind'),
+            if (player.acting)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'TURN',
+                  style: TextStyle(
+                    color: colors.onPrimary,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RoleMarker extends StatelessWidget {
+  const _RoleMarker({required this.label, required this.tooltip});
+
+  final String label;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: Semantics(
+        key: Key('role-$tooltip'),
+        label: tooltip,
+        excludeSemantics: true,
+        child: Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
+          ),
+          child: Text(label, style: Theme.of(context).textTheme.labelSmall),
         ),
       ),
     );
@@ -394,15 +585,15 @@ class _TableMetric extends StatelessWidget {
 }
 
 class _PublicCard extends StatelessWidget {
-  const _PublicCard({required this.card});
+  const _PublicCard({super.key, required this.card});
 
   final model.Card card;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 70,
-      height: 94,
+      width: 88,
+      height: 118,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: Colors.white,
@@ -411,7 +602,7 @@ class _PublicCard extends StatelessWidget {
       ),
       child: Text(
         '${card.rankSymbol}${card.suitSymbol}',
-        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+        style: Theme.of(context).textTheme.headlineLarge?.copyWith(
               color: card.isRed ? Colors.red.shade700 : Colors.black87,
               fontWeight: FontWeight.bold,
             ),
@@ -426,8 +617,8 @@ class _EmptyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 70,
-      height: 94,
+      width: 88,
+      height: 118,
       decoration: BoxDecoration(
         border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(9),

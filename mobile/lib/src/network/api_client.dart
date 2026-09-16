@@ -2,9 +2,19 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'transport_policy.dart';
+
 class ApiClient {
-  ApiClient({http.Client? httpClient, this.baseUrl = 'http://localhost:8081'})
-      : _httpClient = httpClient ?? http.Client();
+  ApiClient({
+    required this.baseUrl,
+    http.Client? httpClient,
+    TransportPolicy? transportPolicy,
+  }) : _httpClient = httpClient ?? http.Client() {
+    final uri = Uri.parse(baseUrl);
+    if (!(transportPolicy ?? TransportPolicy.forCurrentBuild()).allows(uri)) {
+      throw const FormatException('This build requires HTTPS API transport.');
+    }
+  }
 
   final http.Client _httpClient;
   final String baseUrl;

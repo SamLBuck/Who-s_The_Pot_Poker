@@ -25,8 +25,31 @@ Run locally:
 mvn spring-boot:run
 ```
 
+For physical devices on the same trusted LAN, bind the development server to
+all host interfaces explicitly:
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.arguments=--server.address=0.0.0.0"
+```
+
+Find the Windows host's active private IPv4 address with:
+
+```powershell
+Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' }
+```
+
+Allow inbound TCP port 8081 only on the Windows **Private** firewall profile.
+Do not create a public-profile rule or expose this development server to the
+internet. Guest Wi-Fi and access-point client isolation may prevent devices
+from reaching each other even when they show the same network name.
+
 Health check:
 
 ```text
 GET /api/health
 ```
+
+Before opening the Flutter application, verify from the physical device that
+`http://<windows-lan-address>:8081/api/health` returns exactly
+`{"status":"ok"}`. Enter `http://<windows-lan-address>:8081` in the app; never
+use `localhost` or `127.0.0.1` for a backend running on another computer.

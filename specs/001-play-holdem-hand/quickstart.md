@@ -16,7 +16,7 @@ From `server/`:
 mvn test
 ```
 
-Expected: domain and room tests pass for blinds, heads-up order, legal-action bounds, every street, fold settlement, every hand category, ties/odd chips, stale and concurrent command rejection, chip conservation, and public/private serialization.
+Expected: domain and room tests pass for blinds, heads-up order, legal-action bounds, every street, fold settlement, every hand category, ties/odd chips, stale and concurrent command rejection, chip conservation, and public/private serialization. At least 100 deterministic representative hands pass, covering every ranking category, heads-up and multiplayer play, fold wins, ties, odd chips, chip conservation, and award-once behavior.
 
 From `mobile/`:
 
@@ -33,6 +33,23 @@ Expected: models parse both snapshot audiences, the public table never renders h
 - Baseline server suite: 16 tests passed before implementation.
 - Final server suite: 20 tests passed, including action-version replay, legal-action bounds, unsupported all-in, privacy shape, betting, showdown, room authority, and broadcaster coverage.
 - Flutter formatting completed successfully. Flutter/Dart analysis did not finish within two 120-second attempts in this environment, so mobile static/test validation must be rerun locally before release.
+- Automated implementation pass (2026-08-24): 32 server tests passed with zero failures, errors, or skips. Coverage includes REST/WebSocket contracts, 108 deterministic completed hands spanning every ranking category, odd-chip and award-once behavior, concurrent same-version rejection, privacy routing, and a 100-action latency sample whose complete test finished in under one second.
+- Flutter validation (2026-08-24): `dart analyze` reported no issues and all 6 Flutter tests passed, including table-result and player-control widget coverage.
+- Convergence implementation validation (2026-08-25): all 36 server tests passed; `dart analyze` reported no issues; and all 7 Flutter tests passed. Added coverage includes assigned-blind eligibility boundaries, stable REST and WebSocket rejection codes, explicit table positions, typed awards/showdown rendering, and retired-hand snapshot rejection.
+- Usability-hierarchy implementation validation (2026-08-25): `dart analyze` reported no issues and all 10 Flutter tests passed. Coverage includes exact check-or-raise submission, dominant active-turn and secondary waiting states, a responsive 1280x720 public-table view, enlarged board cards, prioritized pot display, accessible compact role markers, and neutral commitment wording.
+- T051 remains pending because SC-006 requires a moderated evaluation with at least 10 real first-time participants. Final release validation T052 remains gated on that result.
+
+## First-time participant usability validation
+
+Test with at least 10 participants who have not previously used the application.
+
+For each participant, record whether they can identify without assistance:
+
+1. Whose turn it is.
+2. What action or amount is required.
+3. Who won the completed hand and how the pot was awarded.
+
+SC-006 passes when at least 90% of participants answer all three correctly.
 
 ## End-to-end happy path
 

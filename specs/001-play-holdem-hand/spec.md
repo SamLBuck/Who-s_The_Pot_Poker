@@ -42,6 +42,7 @@ As a participant, I can see when it is my turn and submit legal actions for the 
 2. **Given** an illegal action or amount, **When** it is submitted, **Then** it is rejected with a useful reason and no state changes.
 3. **Given** it is not a player's turn, **When** they act, **Then** the action is rejected and no state changes.
 4. **Given** play has advanced since an action opportunity was issued, **When** that stale or duplicate action is submitted, **Then** it is rejected without changing chips, pot, turn, street, or result.
+5. **Given** the current actor owes no chips but an existing wager means their legal aggressive action is raise, **When** action controls are displayed and used, **Then** the control is labeled Raise and submits a raise rather than a bet.
 
 ---
 
@@ -69,6 +70,7 @@ As a player, I can see my own hole cards while trusting that other players and t
 - A wager the player cannot fully cover, or one requiring all-in or side-pot handling, is rejected unchanged.
 - Tied winners split the pot equally; an indivisible remainder chip goes to the first winner clockwise from the dealer.
 - Duplicate, delayed, reordered, and post-settlement actions are stale and cannot affect the hand.
+- An actor may legally check and raise at the same opportunity, such as the big blind after all other pre-flop players have matched the blind; the aggressive control must remain Raise even though the call amount is zero.
 
 ## Requirements *(mandatory)*
 
@@ -94,6 +96,7 @@ As a player, I can see my own hole cards while trusting that other players and t
 - **FR-018**: The immutable result MUST distinguish fold win, showdown win, and tie and show winners, awards, final community cards when dealt, and showdown winners' hand descriptions.
 - **FR-019**: A completed hand MUST reject further actions and MUST be awarded no more than once.
 - **FR-020**: This feature MUST remain within an existing private, non-persistent room and MUST NOT add tournaments, real money, accounts, persistent rooms, reconnection, side pots, or all-in play.
+- **FR-021**: Player action controls MUST label and submit the exact action types in the current legal-action opportunity; whether the player owes chips MUST NOT cause a legal raise to be presented or submitted as a bet.
 
 ### Key Entities
 
@@ -115,7 +118,7 @@ As a player, I can see my own hole cards while trusting that other players and t
 - **SC-004**: Across at least 100 representative hands covering every ranking category, fold wins, heads-up, multi-player play, and ties, all outcomes match standard Texas Hold'em rules.
 - **SC-005**: In 100% of completed-hand tests, chips are conserved and the pot is awarded exactly once.
 - **SC-006**: At least 90% of first-time test participants can identify whose turn it is, what is required, and who won without assistance.
-- **SC-007**: For 95% of actions under normal conditions, participants see the resulting state or useful rejection within 2 seconds.
+- **SC-007**: In a local-room test with one table subscriber, 2-10 player subscribers, and at least 100 accepted or rejected actions, at least 95% of actions MUST produce an authoritative resulting snapshot or useful rejection for the submitting participant within 2 seconds of command submission.
 
 ## Assumptions
 

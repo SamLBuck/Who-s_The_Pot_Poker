@@ -173,6 +173,8 @@ public class HandState {
                 List.copyOf(communityCards),
                 street.name().toLowerCase(),
                 seats.get(dealerIndex).id(),
+                seats.get(smallBlindIndex()).id(),
+                seats.get(nextSeatIndex(smallBlindIndex())).id(),
                 handComplete ? null : currentTurnPlayerId(),
                 smallBlind,
                 bigBlind,

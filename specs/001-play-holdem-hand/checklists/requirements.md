@@ -33,3 +33,4 @@
 
 - Validation passed on the first review iteration.
 - No clarification markers were needed; poker-rule defaults and the exclusion of all-in play are explicit.
+- Revalidated on 2026-08-25 after adding the check-or-raise action-control requirement; all checklist items remain satisfied.

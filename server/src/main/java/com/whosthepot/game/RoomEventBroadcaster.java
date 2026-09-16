@@ -145,8 +145,12 @@ public class RoomEventBroadcaster {
     }
 
     public void sendError(WebSocketSession session, String message) {
+        sendError(session, "INVALID_SUBSCRIPTION", message);
+    }
+
+    public void sendError(WebSocketSession session, String code, String message) {
         try {
-            send(session, objectMapper.writeValueAsString(new ErrorMessage(message)));
+            send(session, objectMapper.writeValueAsString(new ErrorMessage(code, message)));
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Unable to encode socket error", exception);
         }
@@ -183,9 +187,9 @@ public class RoomEventBroadcaster {
         }
     }
 
-    private record ErrorMessage(String type, String message) {
-        private ErrorMessage(String message) {
-            this("error", message);
+    private record ErrorMessage(String type, String code, String message) {
+        private ErrorMessage(String code, String message) {
+            this("error", code, message);
         }
     }
 

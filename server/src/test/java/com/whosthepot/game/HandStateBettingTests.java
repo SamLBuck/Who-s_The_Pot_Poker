@@ -121,6 +121,29 @@ class HandStateBettingTests {
                 .hasMessageContaining("All-in and side pots");
     }
 
+    @Test
+    void automaticallyProgressesEveryStreetAndConservesChipsAtShowdown() {
+        HandState hand = HandState.start(List.of(
+                new PlayerSeat("p1", "Ava", 1000), new PlayerSeat("p2", "Ben", 1000)),
+                new SecureRandom(), 0);
+        int initialTotal = hand.player("p1").stack() + hand.player("p2").stack() + hand.pot();
+        hand.act("p1", BettingAction.CALL, 0);
+        hand.act("p2", BettingAction.CHECK, 0);
+        assertThat(hand.street()).isEqualTo(BettingStreet.FLOP);
+        for (BettingStreet expected : List.of(BettingStreet.TURN, BettingStreet.RIVER)) {
+            hand.act("p2", BettingAction.CHECK, 0);
+            hand.act("p1", BettingAction.CHECK, 0);
+            assertThat(hand.street()).isEqualTo(expected);
+        }
+        hand.act("p2", BettingAction.CHECK, 0);
+        hand.act("p1", BettingAction.CHECK, 0);
+        assertThat(hand.handComplete()).isTrue();
+        assertThat(hand.pot()).isZero();
+        assertThat(hand.player("p1").stack() + hand.player("p2").stack()).isEqualTo(initialTotal);
+        assertThatThrownBy(() -> hand.act("p1", BettingAction.CHECK, 0))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("complete");
+    }
+
     private HandState startThreePlayerHand() {
         return HandState.start(
                 List.of(

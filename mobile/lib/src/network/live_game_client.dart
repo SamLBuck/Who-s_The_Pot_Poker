@@ -6,9 +6,21 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/private_player_state.dart';
 import '../models/room_state.dart';
 import '../models/table_state.dart';
+import 'transport_policy.dart';
 
 class LiveGameClient {
-  LiveGameClient({this.websocketUrl = 'ws://localhost:8081/ws'});
+  LiveGameClient({
+    required this.websocketUrl,
+    TransportPolicy? transportPolicy,
+  }) {
+    final uri = Uri.parse(websocketUrl);
+    if (!(transportPolicy ?? TransportPolicy.forCurrentBuild())
+        .allowsSocket(uri)) {
+      throw const FormatException(
+        'This build requires secure WebSocket transport.',
+      );
+    }
+  }
 
   final String websocketUrl;
   WebSocketChannel? _channel;
@@ -45,8 +57,7 @@ class LiveGameClient {
   }
 
   Stream<TableState> subscribeToTable(String roomCode) {
-    String? latestHandId;
-    var latestVersion = -1;
+    final order = SnapshotOrder();
     unawaited(close());
     _channel = WebSocketChannel.connect(Uri.parse(websocketUrl));
     _channel!.sink.add(jsonEncode({
@@ -65,11 +76,9 @@ class LiveGameClient {
           final table = decoded['table'];
           if (table is Map<String, dynamic>) {
             final state = TableState.fromJson(table);
-            if (state.handId == latestHandId && state.actionVersion < latestVersion) {
+            if (!order.accept(state.handId, state.actionVersion)) {
               return const Stream<TableState>.empty();
             }
-            latestHandId = state.handId;
-            latestVersion = state.actionVersion;
             return Stream.value(state);
           }
           throw const RoomSocketException(
@@ -86,8 +95,7 @@ class LiveGameClient {
 
   Stream<PrivatePlayerState> subscribeToPlayer(
       String roomCode, String playerId) {
-    String? latestHandId;
-    var latestVersion = -1;
+    final order = SnapshotOrder();
     unawaited(close());
     _channel = WebSocketChannel.connect(Uri.parse(websocketUrl));
     _channel!.sink.add(jsonEncode({
@@ -107,11 +115,9 @@ class LiveGameClient {
           final player = decoded['player'];
           if (player is Map<String, dynamic>) {
             final state = PrivatePlayerState.fromJson(player);
-            if (state.handId == latestHandId && state.actionVersion < latestVersion) {
+            if (!order.accept(state.handId, state.actionVersion)) {
               return const Stream<PrivatePlayerState>.empty();
             }
-            latestHandId = state.handId;
-            latestVersion = state.actionVersion;
             return Stream.value(state);
           }
           throw const RoomSocketException(
@@ -129,6 +135,34 @@ class LiveGameClient {
   Future<void> close() async {
     await _channel?.sink.close();
     _channel = null;
+  }
+}
+
+class SnapshotOrder {
+  String? _currentHandId;
+  int _latestVersion = -1;
+  final Set<String> _retiredHandIds = <String>{};
+
+  bool accept(String handId, int actionVersion) {
+    if (_retiredHandIds.contains(handId)) {
+      return false;
+    }
+    if (_currentHandId == null) {
+      _currentHandId = handId;
+      _latestVersion = actionVersion;
+      return true;
+    }
+    if (handId == _currentHandId) {
+      if (actionVersion < _latestVersion) {
+        return false;
+      }
+      _latestVersion = actionVersion;
+      return true;
+    }
+    _retiredHandIds.add(_currentHandId!);
+    _currentHandId = handId;
+    _latestVersion = actionVersion;
+    return true;
   }
 }
 

@@ -6,10 +6,13 @@ import '../../models/card.dart' as model;
 import '../../models/private_player_state.dart';
 import '../../models/room_state.dart';
 import '../../network/api_client.dart';
+import '../../network/connection_service.dart';
 import '../../network/live_game_client.dart';
 
 class JoinTableScreen extends StatefulWidget {
-  const JoinTableScreen({super.key});
+  const JoinTableScreen({super.key, required this.connectionSession});
+
+  final ConnectionSession connectionSession;
 
   @override
   State<JoinTableScreen> createState() => _JoinTableScreenState();
@@ -19,7 +22,7 @@ class _JoinTableScreenState extends State<JoinTableScreen> {
   final _formKey = GlobalKey<FormState>();
   final _roomCodeController = TextEditingController();
   final _displayNameController = TextEditingController();
-  final _apiClient = ApiClient();
+  late final _apiClient = widget.connectionSession.createApiClient();
   bool _isJoining = false;
 
   @override
@@ -52,6 +55,7 @@ class _JoinTableScreenState extends State<JoinTableScreen> {
             initialRoom: RoomState.fromResponse(response),
             playerName: displayName,
             playerId: playerId,
+            connectionSession: widget.connectionSession,
           ),
         ),
       );
@@ -142,20 +146,33 @@ class PlayerControllerScreen extends StatefulWidget {
     required this.initialRoom,
     required this.playerName,
     required this.playerId,
+    this.roomUpdates,
+    this.playerUpdates,
+    this.apiClient,
+    this.connectionSession,
   });
 
   final RoomState initialRoom;
   final String playerName;
   final String playerId;
+  final Stream<RoomState>? roomUpdates;
+  final Stream<PrivatePlayerState>? playerUpdates;
+  final ApiClient? apiClient;
+  final ConnectionSession? connectionSession;
 
   @override
   State<PlayerControllerScreen> createState() => _PlayerControllerScreenState();
 }
 
 class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
-  final _roomLiveClient = LiveGameClient();
-  final _playerLiveClient = LiveGameClient();
-  final _apiClient = ApiClient();
+  late final LiveGameClient? _roomLiveClient = widget.roomUpdates == null
+      ? widget.connectionSession!.createLiveGameClient()
+      : null;
+  late final LiveGameClient? _playerLiveClient = widget.playerUpdates == null
+      ? widget.connectionSession!.createLiveGameClient()
+      : null;
+  late final ApiClient _apiClient =
+      widget.apiClient ?? widget.connectionSession!.createApiClient();
   StreamSubscription<RoomState>? _roomSubscription;
   StreamSubscription<PrivatePlayerState>? _playerSubscription;
   late RoomState _room;
@@ -178,13 +195,15 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
   void dispose() {
     _roomSubscription?.cancel();
     _playerSubscription?.cancel();
-    unawaited(_roomLiveClient.close());
-    unawaited(_playerLiveClient.close());
+    if (_roomLiveClient != null) unawaited(_roomLiveClient.close());
+    if (_playerLiveClient != null) unawaited(_playerLiveClient.close());
     super.dispose();
   }
 
   void _subscribeToRoom() {
-    _roomSubscription = _roomLiveClient.subscribeToRoom(_room.code).listen(
+    _roomSubscription =
+        (widget.roomUpdates ?? _roomLiveClient!.subscribeToRoom(_room.code))
+            .listen(
       (room) {
         if (!mounted) {
           return;
@@ -210,8 +229,9 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
   }
 
   void _subscribeToPlayer() {
-    _playerSubscription =
-        _playerLiveClient.subscribeToPlayer(_room.code, widget.playerId).listen(
+    _playerSubscription = (widget.playerUpdates ??
+            _playerLiveClient!.subscribeToPlayer(_room.code, widget.playerId))
+        .listen(
       (state) {
         if (!mounted) {
           return;
@@ -400,7 +420,20 @@ class _ActionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final opportunity = state.actionOpportunity;
     final canCheck = opportunity?.legalActions.contains('CHECK') == true;
-    final controlsEnabled = state.acting && opportunity != null &&
+    final aggressiveAction = opportunity?.legalActions.contains('BET') == true
+        ? 'BET'
+        : opportunity?.legalActions.contains('RAISE') == true
+            ? 'RAISE'
+            : null;
+    final passiveAction = opportunity?.legalActions.contains('CHECK') == true
+        ? 'CHECK'
+        : opportunity?.legalActions.contains('CALL') == true
+            ? 'CALL'
+            : state.amountToCall == 0
+                ? 'CHECK'
+                : 'CALL';
+    final controlsEnabled = state.acting &&
+        opportunity != null &&
         !state.handComplete &&
         !state.folded &&
         !isActing;
@@ -410,60 +443,79 @@ class _ActionPanel extends StatelessWidget {
             ? 'You folded. Waiting for the hand to finish.'
             : state.acting
                 ? canCheck
-                    ? 'It is your turn. You may check or bet.'
+                    ? 'It is your turn. You may check or ${aggressiveAction == 'RAISE' ? 'raise' : 'bet'}.'
                     : 'It is your turn. Call ${state.amountToCall} chips, raise, or fold.'
                 : 'Waiting for your turn.';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Your action', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Text(status),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            OutlinedButton(
-              onPressed: controlsEnabled &&
-                      opportunity?.legalActions.contains('FOLD') == true
-                  ? () => onAction('FOLD')
-                  : null,
-              child: const Text('Fold'),
-            ),
-            FilledButton.tonal(
-              onPressed: controlsEnabled &&
-                      (opportunity?.legalActions.contains('CHECK') == true ||
-                          opportunity?.legalActions.contains('CALL') == true)
-                  ? () => onAction(canCheck ? 'CHECK' : 'CALL')
-                  : null,
-              child: Text(canCheck ? 'Check' : 'Call ${state.amountToCall}'),
-            ),
-            FilledButton(
-              onPressed: controlsEnabled &&
-                      (opportunity?.legalActions.contains('BET') == true ||
-                          opportunity?.legalActions.contains('RAISE') == true)
-                  ? () => _chooseAmount(context)
-                  : null,
-              child: Text(canCheck ? 'Bet' : 'Raise'),
-            ),
-          ],
-        ),
-      ],
+    final colors = Theme.of(context).colorScheme;
+    final showTurn = state.acting && !state.handComplete && !state.folded;
+    return AnimatedContainer(
+      key: const Key('action-panel'),
+      duration: const Duration(milliseconds: 220),
+      padding: EdgeInsets.all(showTurn ? 20 : 0),
+      decoration: BoxDecoration(
+        color: showTurn ? colors.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        border: showTurn ? Border.all(color: colors.primary, width: 3) : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            showTurn ? 'YOUR TURN' : 'Your action',
+            style: (showTurn
+                    ? Theme.of(context).textTheme.headlineSmall
+                    : Theme.of(context).textTheme.titleLarge)
+                ?.copyWith(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 8),
+          Text(status),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: controlsEnabled &&
+                        opportunity.legalActions.contains('FOLD') == true
+                    ? () => onAction('FOLD')
+                    : null,
+                child: const Text('Fold'),
+              ),
+              FilledButton.tonal(
+                onPressed: controlsEnabled &&
+                        (opportunity.legalActions.contains('CHECK') == true ||
+                            opportunity.legalActions.contains('CALL') == true)
+                    ? () => onAction(passiveAction)
+                    : null,
+                child: Text(passiveAction == 'CHECK'
+                    ? 'Check'
+                    : 'Call ${state.amountToCall}'),
+              ),
+              FilledButton(
+                onPressed: controlsEnabled && aggressiveAction != null
+                    ? () => _chooseAmount(context, aggressiveAction)
+                    : null,
+                child: Text(aggressiveAction == 'RAISE' ? 'Raise' : 'Bet'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Future<void> _chooseAmount(BuildContext context) async {
-    final controller = TextEditingController();
+  Future<void> _chooseAmount(
+      BuildContext context, String aggressiveAction) async {
+    var enteredAmount = '';
     final amount = await showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(state.amountToCall == 0 ? 'Bet amount' : 'Raise to'),
+        title: Text(aggressiveAction == 'RAISE' ? 'Raise to' : 'Bet amount'),
         content: TextField(
-          controller: controller,
           autofocus: true,
           keyboardType: TextInputType.number,
+          onChanged: (value) => enteredAmount = value,
           decoration: InputDecoration(
             labelText: 'Total street bet',
             helperText: state.actionOpportunity?.minimumTarget == null
@@ -477,18 +529,21 @@ class _ActionPanel extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, int.tryParse(controller.text)),
+            onPressed: () => Navigator.pop(
+              context,
+              int.tryParse(enteredAmount),
+            ),
             child: const Text('Submit'),
           ),
         ],
       ),
     );
-    controller.dispose();
     final opportunity = state.actionOpportunity;
-    if (amount != null && opportunity != null &&
+    if (amount != null &&
+        opportunity != null &&
         amount >= (opportunity.minimumTarget ?? 1) &&
         amount <= (opportunity.maximumTarget ?? amount)) {
-      await onAction(state.amountToCall == 0 ? 'BET' : 'RAISE', amount: amount);
+      await onAction(aggressiveAction, amount: amount);
     }
   }
 }

@@ -13,6 +13,9 @@
 - **[P]**: Can run in parallel because it changes different files and has no dependency on an incomplete task in the same group
 - **[Story]**: Maps the task to User Story 1, 2, or 3
 - Every task names an exact file path
+- An implementation checkbox records that the described code exists; it does not declare its story complete.
+- A story checkpoint is satisfied only when all implementation and test tasks in that story are checked and the independent test passes.
+- The feature cannot be declared complete while any constitution-required test task is unchecked or failing.
 
 ## Phase 1: Setup (Shared Infrastructure)
 
@@ -20,8 +23,8 @@
 
 - [X] T001 Run the existing server test suite from `server/pom.xml` and record any pre-existing failures in `specs/001-play-holdem-hand/quickstart.md`
 - [X] T002 [P] Run Flutter analysis and tests from `mobile/pubspec.yaml` and record any pre-existing failures in `specs/001-play-holdem-hand/quickstart.md`
-- [ ] T003 [P] Create REST hand-command contract test scaffolding in `server/src/test/java/com/whosthepot/room/RoomControllerHandContractTests.java`
-- [ ] T004 [P] Create WebSocket payload contract test scaffolding in `server/src/test/java/com/whosthepot/game/GameSocketContractTests.java`
+- [X] T003 [P] Create REST hand-command contract test scaffolding in `server/src/test/java/com/whosthepot/room/RoomControllerHandContractTests.java`
+- [X] T004 [P] Create WebSocket payload contract test scaffolding in `server/src/test/java/com/whosthepot/game/GameSocketContractTests.java`
 
 ---
 
@@ -52,11 +55,11 @@
 
 ### Tests for User Story 1
 
-- [ ] T013 [P] [US1] Add failing start, blind eligibility, dealer rotation, and heads-up order tests in `server/src/test/java/com/whosthepot/room/RoomDealerButtonTests.java`
-- [ ] T014 [P] [US1] Add failing automatic street, fold-win, completed-hand immutability, and chip-conservation tests in `server/src/test/java/com/whosthepot/game/HandStateBettingTests.java`
-- [ ] T015 [P] [US1] Add failing ranking-category, tied-pot, odd-chip, award-once, and showdown-result tests in `server/src/test/java/com/whosthepot/game/HandStateShowdownTests.java`
-- [ ] T016 [P] [US1] Add failing host start and complete-hand REST journey tests in `server/src/test/java/com/whosthepot/room/RoomControllerHandContractTests.java`
-- [ ] T017 [P] [US1] Add failing table board, turn, pot, and completed-result widget tests in `mobile/test/table_display_screen_test.dart`
+- [X] T013 [P] [US1] Add failing start, blind eligibility, dealer rotation, and heads-up order tests in `server/src/test/java/com/whosthepot/room/RoomDealerButtonTests.java`
+- [X] T014 [P] [US1] Add failing automatic street, fold-win, completed-hand immutability, and chip-conservation tests in `server/src/test/java/com/whosthepot/game/HandStateBettingTests.java`
+- [X] T015 [P] [US1] Add deterministic ranking-category, tied-pot, odd-chip, award-once, and showdown-result tests, including a reproducible matrix of at least 100 representative completed hands, in `server/src/test/java/com/whosthepot/game/HandStateShowdownTests.java`
+- [X] T016 [P] [US1] Add failing host start and complete-hand REST journey tests in `server/src/test/java/com/whosthepot/room/RoomControllerHandContractTests.java`
+- [X] T017 [P] [US1] Add failing table board, turn, pot, and completed-result widget tests in `mobile/test/table_display_screen_test.dart`
 
 ### Implementation for User Story 1
 
@@ -69,7 +72,7 @@
 - [X] T024 [US1] Parse positions, board, actor, action version, awards, and showdown result in `mobile/lib/src/models/table_state.dart`
 - [X] T025 [US1] Render blinds, dealer, board, pot, current actor, and clear fold/showdown/tie results in `mobile/lib/src/features/table/table_display_screen.dart`
 
-**Checkpoint**: One complete hand is playable and independently demonstrable as the MVP.
+**Checkpoint**: One complete hand is implemented. This checkpoint is satisfied only after T013-T017 pass and the independent test is recorded.
 
 ---
 
@@ -82,9 +85,9 @@
 ### Tests for User Story 2
 
 - [X] T026 [P] [US2] Add failing legal-action-set, minimum full raise, unaffordable action, and no-all-in tests in `server/src/test/java/com/whosthepot/game/HandStateBettingTests.java`
-- [ ] T027 [P] [US2] Add failing stale, duplicate, prior-hand, out-of-turn, and structured rejection contract tests in `server/src/test/java/com/whosthepot/room/RoomControllerHandContractTests.java`
-- [ ] T028 [P] [US2] Add failing concurrent same-version action and rejected-state immutability tests in `server/src/test/java/com/whosthepot/room/RoomAdministratorTests.java`
-- [ ] T029 [P] [US2] Add failing controller legal-control, wager-bound, stale-disable, and rejection-feedback widget tests in `mobile/test/player_controller_screen_test.dart`
+- [X] T027 [P] [US2] Add failing stale, duplicate, prior-hand, out-of-turn, and structured rejection contract tests in `server/src/test/java/com/whosthepot/room/RoomControllerHandContractTests.java`
+- [X] T028 [P] [US2] Add failing concurrent same-version action and rejected-state immutability tests in `server/src/test/java/com/whosthepot/room/RoomAdministratorTests.java`
+- [X] T029 [P] [US2] Add failing controller legal-control, wager-bound, stale-disable, and rejection-feedback widget tests in `mobile/test/player_controller_screen_test.dart`
 
 ### Implementation for User Story 2
 
@@ -95,7 +98,7 @@
 - [X] T034 [US2] Parse only the recipient's server-described action opportunity in `mobile/lib/src/models/private_player_state.dart`
 - [X] T035 [US2] Render only offered controls, enforce displayed wager bounds, disable submitted/stale controls, and show rejection feedback in `mobile/lib/src/features/player/player_controller_screen.dart`
 
-**Checkpoint**: Legal turn-taking is usable and adversarial/replayed commands cannot change state.
+**Checkpoint**: Legal turn-taking and rejection handling are implemented. This checkpoint is satisfied only after T026-T029 pass, including concurrent and immutable-rejection coverage.
 
 ---
 
@@ -108,7 +111,7 @@
 ### Tests for User Story 3
 
 - [X] T036 [P] [US3] Add failing public/private DTO serialization and fold/showdown reveal tests in `server/src/test/java/com/whosthepot/game/RoomEventBroadcasterPrivacyTests.java`
-- [ ] T037 [P] [US3] Add failing subscription routing, late-subscriber snapshot, and cross-player isolation tests in `server/src/test/java/com/whosthepot/game/GameSocketContractTests.java`
+- [X] T037 [P] [US3] Add failing subscription routing, late-subscriber snapshot, and cross-player isolation tests in `server/src/test/java/com/whosthepot/game/GameSocketContractTests.java`
 - [X] T038 [P] [US3] Add failing Flutter public/private payload parsing and unknown-field privacy regression tests in `mobile/test/game_state_privacy_test.dart`
 
 ### Implementation for User Story 3
@@ -121,7 +124,7 @@
 - [X] T044 [US3] Parse authoritative snapshots by hand/version and discard older arrivals in `mobile/lib/src/network/live_game_client.dart`
 - [X] T045 [US3] Keep hole-card rendering exclusive to the player controller and render showdown evidence only from public results in `mobile/lib/src/features/player/player_controller_screen.dart`
 
-**Checkpoint**: All three stories function with transport-level privacy enforcement and regression coverage.
+**Checkpoint**: Audience-specific privacy behavior is implemented. This checkpoint is satisfied only after T036-T038 pass, including transport routing and cross-player isolation.
 
 ---
 
@@ -131,9 +134,11 @@
 
 - [X] T046 [P] Update backend gameplay and no-all-in contract documentation in `server/server-readme.md`
 - [X] T047 [P] Update table/controller hand-flow and rejection guidance in `mobile/mobile-app-readme.md`
-- [ ] T048 [P] Add an end-to-end multi-client hand test covering normal latency expectations in `server/src/test/java/com/whosthepot/game/CompleteHandIntegrationTests.java`
+- [X] T048 [P] Add an end-to-end multi-client hand latency test in `server/src/test/java/com/whosthepot/game/CompleteHandIntegrationTests.java` that measures at least 100 accepted and rejected actions with one table subscriber and 2-10 player subscribers on the local test host; measure from command submission until the submitting client receives either the resulting authoritative snapshot or structured rejection, and assert that at least 95% complete within 2,000 ms
 - [X] T049 Audit all hand logs and error responses for private cards or sensitive DTO serialization in `server/src/main/java/com/whosthepot/game/RoomEventBroadcaster.java`
-- [X] T050 Run every scenario and command in `specs/001-play-holdem-hand/quickstart.md` and record final evidence or remaining failures in that file
+- [X] T050 Run every currently executable command and scenario in `specs/001-play-holdem-hand/quickstart.md`, recording completed evidence, environmental blockers, and remaining failures without treating blocked validation as passing
+- [ ] T051 Conduct a moderated usability evaluation with at least 10 first-time participants using `specs/001-play-holdem-hand/quickstart.md`; record whether each participant can identify the current actor, required action, and winner without assistance, and require at least 90% success
+- [ ] T052 Rerun all server and Flutter validation commands plus the complete manual quickstart after T003-T048 and T051 pass; record final passing evidence in `specs/001-play-holdem-hand/quickstart.md`
 
 ---
 
@@ -228,3 +233,23 @@ After Foundation, one contributor can prepare US1 domain tests, another can prep
 - Tests must fail for the intended reason before their implementation task begins.
 - Manual deal endpoints are removed from the public flow because clients must not advance authoritative game state.
 - Do not expand scope into all-ins, side pots, persistence, reconnection, accounts, tournaments, or real money.
+
+## Phase 7: Convergence
+
+- [X] T053 Implement availability-aware, assigned-blind eligibility—including exact small- and big-blind stack boundaries—and regression tests in `server/src/main/java/com/whosthepot/room/PlayerSeat.java`, `server/src/main/java/com/whosthepot/room/Room.java`, and `server/src/test/java/com/whosthepot/room/RoomDealerButtonTests.java` per FR-002 and US1/AC1 (partial)
+- [X] T054 Replace generic/message-derived REST hand failures with stable contract rejection codes and immutable-state tests in `server/src/main/java/com/whosthepot/room/Room.java`, `server/src/main/java/com/whosthepot/room/RoomService.java`, `server/src/main/java/com/whosthepot/room/RoomExceptionHandler.java`, and `server/src/test/java/com/whosthepot/room/RoomControllerHandContractTests.java` per FR-011 and `contracts/rest-api.yaml` (partial)
+- [X] T055 Publish, parse, render, and test explicit dealer, small-blind, and big-blind position identifiers in `server/src/main/java/com/whosthepot/game/PublicTableState.java`, `server/src/main/java/com/whosthepot/game/HandState.java`, `mobile/lib/src/models/table_state.dart`, `mobile/lib/src/features/table/table_display_screen.dart`, and `mobile/test/table_display_screen_test.dart` per FR-006 and `contracts/websocket-events.md` (partial)
+- [X] T056 Add typed Flutter hand-result models and render/test per-winner awards plus authorized showdown descriptions in `mobile/lib/src/models/table_state.dart`, `mobile/lib/src/features/table/table_display_screen.dart`, and `mobile/test/table_display_screen_test.dart` per FR-018 (partial)
+- [X] T057 Prevent delayed snapshots from retired hand IDs from replacing newer table or player state, with regression tests in `mobile/lib/src/network/live_game_client.dart` and `mobile/test/game_state_privacy_test.dart` per `contracts/websocket-events.md` ordering rules and T044 (partial)
+- [X] T058 Add stable `INVALID_SUBSCRIPTION` codes to WebSocket errors and verify their payload contract in `server/src/main/java/com/whosthepot/game/RoomEventBroadcaster.java`, `server/src/main/java/com/whosthepot/game/GameSocketHandler.java`, and `server/src/test/java/com/whosthepot/game/GameSocketContractTests.java` per `contracts/websocket-events.md` (contradicts)
+- [X] T059 Correct the player controller's aggressive-action label and submitted action to derive from the offered `BET` or `RAISE` action rather than the call amount, and add regression coverage for the big blind's check-or-raise pre-flop opportunity in `mobile/lib/src/features/player/player_controller_screen.dart` and `mobile/test/player_controller_screen_test.dart` per FR-021 and US2/AC5
+
+## Phase 8: Convergence
+
+- [X] T060 Derive the player controller's aggressive-action label and submitted command from the offered `BET` or `RAISE` action, and add a regression test for the big blind's pre-flop `CHECK` plus `RAISE` opportunity in `mobile/lib/src/features/player/player_controller_screen.dart` and `mobile/test/player_controller_screen_test.dart` per FR-021 and US2/AC5 (contradicts)
+
+## Phase 9: Convergence
+
+- [X] T061 Make the current actor the dominant, explicitly labeled turn state on both the public table and acting player's private controller, with widget tests covering active and waiting states in `mobile/lib/src/features/table/table_display_screen.dart`, `mobile/lib/src/features/player/player_controller_screen.dart`, `mobile/test/table_display_screen_test.dart`, and `mobile/test/player_controller_screen_test.dart` per FR-006 and SC-006 (partial)
+- [X] T062 Increase public-display hierarchy and across-table readability by prioritizing the pot and community board over street, blinds, and betting context while preserving the sparse list-based layout, with responsive widget coverage in `mobile/lib/src/features/table/table_display_screen.dart` and `mobile/test/table_display_screen_test.dart` per FR-006 and SC-006 (partial)
+- [X] T063 Replace badge-heavy player-row presentation with compact, accessible dealer/blind role indicators and describe posted or voluntary chips using neutral commitment wording, with widget coverage in `mobile/lib/src/features/table/table_display_screen.dart` and `mobile/test/table_display_screen_test.dart` per FR-006 and SC-006 (partial)
