@@ -14,6 +14,10 @@ Use Java 21 and Maven, plus Flutter **3.38.5** (framework
 `f6ff1529fd6d8af5f706051d9251ac9231c83407`, Dart 3.10.4).
 Android SDK Command-line Tools 22 work with this pinned Flutter; version 23's
 changed license output is not recognized by its doctor check.
+Enable Windows Developer Mode before the first `flutter pub get` so Flutter can
+create the native-plugin symlinks used by `shared_preferences`. Open the setting
+with `start ms-settings:developers`, enable **Developer Mode**, then reopen the
+terminal.
 
 If Flutter is installed at the validated `C:\Apps\flutter` location but is not
 on `PATH`, prepare each new PowerShell terminal with:

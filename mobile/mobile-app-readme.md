@@ -28,7 +28,10 @@ flutter --version
 Install Android Studio, its SDK and Command-line Tools 22 for this Flutter
 version. Command-line Tools 23 changed license output and is incompatible with
 this version's doctor license parser. In SDK Manager enable Show Package Details
-if selecting a specific version. Point Flutter at a Java 21 installation:
+if selecting a specific version. Enable Windows Developer Mode before the first
+`flutter pub get` so Flutter can create native-plugin symlinks; open the setting
+with `start ms-settings:developers`, enable **Developer Mode**, and reopen the
+terminal. Point Flutter at a Java 21 installation:
 
 ```powershell
 flutter config --jdk-dir="C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot"

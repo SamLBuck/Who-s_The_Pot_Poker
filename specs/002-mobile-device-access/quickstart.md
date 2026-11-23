@@ -3,20 +3,20 @@
 ## Current automated evidence (2026-11-22, Windows)
 
 - Restored the project-pinned Flutter 3.38.5 stable SDK (framework `f6ff1529fd6d8af5f706051d9251ac9231c83407`, Dart 3.10.4) at `C:\Apps\flutter`; the official archive checksum matched its published ETag/MD5.
-- `flutter pub get` resolved and downloaded dependencies successfully, including the native plugin setup.
+- `flutter pub get` resolved and downloaded dependencies successfully in the working checkout. The clean-checkout run exposed Windows Developer Mode as a prerequisite for creating fresh native-plugin symlinks; this is now documented below.
 - `dart format --output=none --set-exit-if-changed lib test` inspected 31 files and changed none.
 - `flutter analyze` completed with no issues.
 - `flutter test` passed all 70 tests after completing explicit port-boundary validation, default connection-policy wiring, restart/edit/reset lifecycle coverage, diagnostic classification, and disconnected-settings coverage, including canonical loopback guidance, endpoint/transport policy, persistence, diagnostics, disconnected-state handling, mixed-client version/privacy behavior, and the Android/iPhone/iPad layout matrix with critical-control reachability and safe-area bounds.
 - A fresh multi-stage Docker server build compiled 36 main and 13 test source files. Maven passed all 44 tests with zero failures, errors, or skips, including subscription-race, slow-publisher lock, and controller-visible rejection-latency coverage.
 - The built server image returned `{"status":"ok"}` from `/api/health` on a temporary container and is configured to run as the non-root `poker:poker` user.
-- `flutter build apk --debug` succeeded with Flutter 3.38.5/Dart 3.10.4, Java 21.0.13+9, Gradle 8.14, Android API 24 minimum, and compile/target SDK 36. After the autonomous review fixes, the rebuilt `mobile/build/app/outputs/flutter-apk/app-debug.apk` is 146,024,061 bytes with SHA-256 `331B8F9B23A33209539056528BA8E5AC1701EF3EEB2889174891869EEAC91F75`.
+- `flutter build apk --debug` succeeded in the working checkout with Flutter 3.38.5/Dart 3.10.4, Java 21.0.13+9, Gradle 8.14, Android API 24 minimum, and compile/target SDK 36. The current `mobile/build/app/outputs/flutter-apk/app-debug.apk` is 146,024,061 bytes with SHA-256 `160DDE2DC12A43FF1DACF5C1AC226C39FEF971436FA0E3619EBF0ACEA0A50961`; the independently built clean-checkout artifact is recorded separately in `validation/clean-checkout.md`.
 - Inspected generated merged manifests: Debug includes Internet permission and the scoped cleartext network-security config; Release includes Internet permission, explicitly denies cleartext, and contains no debug network-security config.
-- All Android licenses are accepted and the SDK/build prerequisites are installed. The initial Gradle dependency download hit a host-resolution failure; rerunning with IPv4 preference and bounded HTTP timeouts completed successfully. Physical-device, Apple/Mac, mixed-device, clean-checkout, and unfamiliar-tester evidence remains intentionally open.
+- A remote clean clone of `feat/mobile-device-access` at `0320dd11e2a078a1cb3efd29ebd714e1d01f9f5c` required no tracked source edits: formatting, analysis, all 70 Flutter tests, the Android debug APK, Debug/Release merged manifests, a no-cache 44-test server image build, non-root runtime identity, and `/api/health` passed. The normal clean `flutter pub get` still exits after dependency resolution until Windows Developer Mode is enabled, so that environment prerequisite and the Mac/physical/human evidence remain open.
 
 ## Prerequisites
 
 - Java 21 and Maven, or Docker Desktop for the tested containerized server path.
-- Windows with Flutter Android tooling, Android SDK, USB debugging, and a physical Android device.
+- Windows with Developer Mode enabled, Flutter Android tooling, Android SDK, USB debugging, and a physical Android device. Run `start ms-settings:developers` to open the required symlink setting before the first `flutter pub get`.
 - Mac Mini with the same checkout, Flutter, Xcode, CocoaPods when required, and an Apple device available for development signing.
 - Backend host and devices on one trusted local network without client isolation.
 
