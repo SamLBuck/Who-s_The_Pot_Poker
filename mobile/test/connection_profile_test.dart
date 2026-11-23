@@ -23,6 +23,21 @@ void main() {
       expect(profile.websocketEndpoint, 'wss://poker.example.test/ws');
     });
 
+    test('accepts the valid explicit port boundaries', () {
+      for (final port in <int>[1, 65535]) {
+        final profile = ConnectionProfile.parse(
+          'https://poker.example.test:$port',
+          policy: const TransportPolicy.secure(),
+        );
+
+        expect(profile.origin, 'https://poker.example.test:$port');
+        expect(
+          profile.websocketEndpoint,
+          'wss://poker.example.test:$port/ws',
+        );
+      }
+    });
+
     for (final invalid in <String>[
       '',
       '192.168.1.50:8081',
@@ -31,6 +46,8 @@ void main() {
       'http://192.168.1.50/api',
       'http://192.168.1.50?query=yes',
       'http://192.168.1.50#fragment',
+      'http://192.168.1.50:0',
+      'http://192.168.1.50:65536',
     ]) {
       test('rejects invalid origin "$invalid"', () {
         expect(

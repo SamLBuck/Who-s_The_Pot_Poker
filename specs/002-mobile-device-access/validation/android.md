@@ -24,5 +24,5 @@
 - Create/join/start/act/result: Pending.
 - Restart persistence: Pending.
 - Pre-showdown public/private isolation: Pending.
-- Layout matrix reference (phone/tablet, portrait/landscape, 100%/200% text): Automated in `mobile/test/mobile_layout_test.dart`; all cases verify critical-control reachability and safe-area bounds in the 63-test passing suite.
-- Overall result/blockers: Dependency setup, formatting, analysis, all 63 Flutter tests, Debug and Release manifest inspection, and the Android Debug APK build pass. Installation and physical-device checks remain open because they require two connected Android devices and an unfamiliar tester; SDK licensing is no longer a blocker.
+- Layout matrix reference (phone/tablet, portrait/landscape, 100%/200% text): Automated in `mobile/test/mobile_layout_test.dart`; all cases verify critical-control reachability and safe-area bounds in the 70-test passing suite.
+- Overall result/blockers: Dependency setup, formatting, analysis, all 70 Flutter tests, Debug and Release manifest inspection, and the Android Debug APK build pass. Installation and physical-device checks remain open because they require two connected Android devices and an unfamiliar tester; SDK licensing is no longer a blocker.

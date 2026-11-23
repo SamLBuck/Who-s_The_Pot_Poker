@@ -218,3 +218,9 @@ After Foundation, one contributor can finish Android, another can prepare Apple 
 - Development cleartext exceptions must not silently weaken release configuration.
 - Never commit signing credentials, device identifiers that are sensitive, or firewall rules broader than the trusted private profile.
 - Automatic discovery, reconnection, internet hosting, store publication, and TLS production deployment remain out of scope.
+
+## Phase 7: Convergence
+
+- [X] T042 Validate explicit backend ports are within 1-65535 in `mobile/lib/src/models/connection_profile.dart`, and add unit and diagnostic tests proving ports 0 and 65536 are rejected before network I/O while boundary ports remain valid, per FR-004/SC-005 (partial)
+- [X] T043 Add app/widget tests that save a compatible origin, recreate and initialize the connection session from the same store, confirm the saved origin remains editable, replace it, then reset it and verify persistence is cleared and room actions return behind the setup gate, per FR-005/T014 (partial)
+- [X] T044 Add a default-wiring regression test asserting `ConnectionService` uses a five-second timeout and a `kDebugMode`-derived transport policy while retaining injected secure-policy coverage for non-debug behavior, per T013 and plan: compatibility and diagnostics (partial)

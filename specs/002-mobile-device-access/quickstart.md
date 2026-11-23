@@ -1,12 +1,12 @@
 # Quickstart Validation: Mobile Device Access
 
-## Current automated evidence (2026-11-19, Windows)
+## Current automated evidence (2026-11-22, Windows)
 
 - Restored the project-pinned Flutter 3.38.5 stable SDK (framework `f6ff1529fd6d8af5f706051d9251ac9231c83407`, Dart 3.10.4) at `C:\Apps\flutter`; the official archive checksum matched its published ETag/MD5.
 - `flutter pub get` resolved and downloaded dependencies successfully, including the native plugin setup.
 - `dart format --output=none --set-exit-if-changed lib test` inspected 31 files and changed none.
 - `flutter analyze` completed with no issues.
-- `flutter test` passed all 63 tests after completing the diagnostic classification and disconnected-settings coverage, including canonical loopback guidance, endpoint/transport policy, persistence, diagnostics, disconnected-state handling, mixed-client version/privacy behavior, and the Android/iPhone/iPad layout matrix with critical-control reachability and safe-area bounds.
+- `flutter test` passed all 70 tests after completing explicit port-boundary validation, default connection-policy wiring, restart/edit/reset lifecycle coverage, diagnostic classification, and disconnected-settings coverage, including canonical loopback guidance, endpoint/transport policy, persistence, diagnostics, disconnected-state handling, mixed-client version/privacy behavior, and the Android/iPhone/iPad layout matrix with critical-control reachability and safe-area bounds.
 - A fresh multi-stage Docker server build compiled 36 main and 13 test source files. Maven passed all 44 tests with zero failures, errors, or skips, including subscription-race, slow-publisher lock, and controller-visible rejection-latency coverage.
 - The built server image returned `{"status":"ok"}` from `/api/health` on a temporary container and is configured to run as the non-root `poker:poker` user.
 - `flutter build apk --debug` succeeded with Flutter 3.38.5/Dart 3.10.4, Java 21.0.13+9, Gradle 8.14, Android API 24 minimum, and compile/target SDK 36. After the autonomous review fixes, the rebuilt `mobile/build/app/outputs/flutter-apk/app-debug.apk` is 146,024,061 bytes with SHA-256 `331B8F9B23A33209539056528BA8E5AC1701EF3EEB2889174891869EEAC91F75`.

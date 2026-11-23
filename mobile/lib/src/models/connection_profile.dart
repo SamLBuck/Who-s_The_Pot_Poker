@@ -56,6 +56,11 @@ class ConnectionProfile {
         'Enter only the backend origin, without credentials, paths, or query text.',
       );
     }
+    if (uri.hasPort && (uri.port < 1 || uri.port > 65535)) {
+      throw const FormatException(
+        'The backend port must be between 1 and 65535.',
+      );
+    }
     if (!policy.allows(uri)) {
       throw const FormatException(
         'This build requires a secure HTTPS backend address.',

@@ -16,6 +16,23 @@ void main() {
     expect(result.changeAddressRecommended, true);
   });
 
+  test('out-of-range ports are rejected before network I/O', () async {
+    var requests = 0;
+    final service = ConnectionService(
+      repository: ConnectionProfileRepository.inMemory(),
+      httpClient: MockClient((_) async {
+        requests++;
+        return http.Response('{"status":"ok"}', 200);
+      }),
+    );
+
+    for (final port in <int>[0, 65536]) {
+      final result = await service.testAndSave('https://poker.example:$port');
+      expect(result.kind, ConnectionDiagnosticKind.invalidInput);
+    }
+    expect(requests, 0);
+  });
+
   test('transport failure is sanitized and retryable', () async {
     final service = ConnectionService(
         repository: ConnectionProfileRepository.inMemory(),
