@@ -8,6 +8,7 @@ import '../../models/table_state.dart';
 import '../../network/api_client.dart';
 import '../../network/connection_service.dart';
 import '../../network/live_game_client.dart';
+import '../connection/disconnected_banner.dart';
 
 class StartTableScreen extends StatefulWidget {
   const StartTableScreen({super.key, required this.connectionSession});
@@ -45,7 +46,9 @@ class _StartTableScreenState extends State<StartTableScreen> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not create room: $error')),
+        SnackBar(
+            content: Text(
+                'Could not create room. Check your connection and retry.')),
       );
     } finally {
       if (mounted) {
@@ -150,20 +153,21 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
         }
         setState(() {
           _room = room;
-          _connectionError = null;
         });
       },
       onError: (Object error) {
         if (!mounted) {
           return;
         }
-        setState(() => _connectionError = error.toString());
+        setState(() => _connectionError =
+            'Disconnected. Showing the last received state.');
       },
       onDone: () {
         if (!mounted || _connectionError != null) {
           return;
         }
-        setState(() => _connectionError = 'Disconnected from room updates.');
+        setState(() => _connectionError =
+            'Disconnected. Showing the last received state.');
       },
     );
   }
@@ -178,18 +182,25 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
         }
         setState(() {
           _table = table;
-          _connectionError = null;
         });
       },
       onError: (Object error) {
         if (mounted) {
-          setState(() => _connectionError = error.toString());
+          setState(() => _connectionError =
+              'Disconnected. Showing the last received state.');
+        }
+      },
+      onDone: () {
+        if (mounted) {
+          setState(() => _connectionError =
+              'Disconnected. Showing the last received state.');
         }
       },
     );
   }
 
   Future<void> _startHand() async {
+    if (_connectionError != null) return;
     setState(() {
       _isStartingHand = true;
       _startError = null;
@@ -200,7 +211,8 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
       if (!mounted) {
         return;
       }
-      setState(() => _startError = error.toString());
+      setState(() => _startError =
+          'Could not start the hand. Check the connection and player count.');
     } finally {
       if (mounted) {
         setState(() => _isStartingHand = false);
@@ -216,7 +228,10 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
         table: table,
         isStartingHand: _isStartingHand,
         startError: _startError,
-        onStartNextHand: table.handComplete ? _startHand : null,
+        onStartNextHand:
+            table.handComplete && _connectionError == null ? _startHand : null,
+        disconnected: _connectionError != null,
+        connectionSession: widget.connectionSession,
       );
     }
 
@@ -240,19 +255,14 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
                   ),
             ),
             const SizedBox(height: 24),
-            Container(
-              height: 180,
-              decoration: BoxDecoration(
-                border: Border.all(color: Theme.of(context).dividerColor),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Center(
-                child: Text('QR code placeholder'),
-              ),
+            const Text(
+              'On each player device, choose Join Table and enter this room code. '
+              'Keep this screen open as the shared table.',
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 28),
             if (_connectionError != null) ...[
-              _ConnectionErrorBanner(message: _connectionError!),
+              DisconnectedBanner(connectionSession: widget.connectionSession),
               const SizedBox(height: 16),
             ],
             _PlayersSection(players: _room.players),
@@ -262,7 +272,9 @@ class _TableDisplayScreenState extends State<TableDisplayScreen> {
               const SizedBox(height: 12),
             ],
             FilledButton(
-              onPressed: (_room.players.length >= 2 && !_isStartingHand)
+              onPressed: (_room.players.length >= 2 &&
+                      !_isStartingHand &&
+                      _connectionError == null)
                   ? _startHand
                   : null,
               child: Text(
@@ -286,9 +298,13 @@ class _LiveTableScaffold extends StatelessWidget {
     required this.isStartingHand,
     required this.startError,
     required this.onStartNextHand,
+    required this.disconnected,
+    this.connectionSession,
   });
 
   final TableState table;
+  final bool disconnected;
+  final ConnectionSession? connectionSession;
   final bool isStartingHand;
   final String? startError;
   final VoidCallback? onStartNextHand;
@@ -304,6 +320,8 @@ class _LiveTableScaffold extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (disconnected)
+              DisconnectedBanner(connectionSession: connectionSession),
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,

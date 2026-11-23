@@ -38,12 +38,17 @@ class ConnectionService implements ConnectionSession {
   @override
   ConnectionProfile? currentProfile;
 
+  bool _confirmed = false;
+
   @override
-  bool get isConfigured => currentProfile != null;
+  bool get isConfigured => currentProfile != null && _confirmed;
 
   @override
   Future<void> initialize() async {
     currentProfile = await repository.load(policy: transportPolicy);
+    _confirmed = false;
+    final saved = currentProfile;
+    if (saved != null) await testAndSave(saved.origin);
   }
 
   @override
@@ -87,11 +92,20 @@ class ConnectionService implements ConnectionSession {
       final saved = candidate.validatedAt(DateTime.now().toUtc());
       await repository.saveSuccessful(saved);
       currentProfile = saved;
+      _confirmed = true;
       return const ConnectionDiagnostic(
         kind: ConnectionDiagnosticKind.connected,
         message: 'Connected successfully.',
         retryAllowed: false,
         changeAddressRecommended: false,
+      );
+    } on FormatException {
+      return const ConnectionDiagnostic(
+        kind: ConnectionDiagnosticKind.incompatible,
+        message:
+            'The service returned an unexpected response. Check the backend address and port.',
+        retryAllowed: false,
+        changeAddressRecommended: true,
       );
     } on TimeoutException {
       return const ConnectionDiagnostic(
@@ -116,11 +130,12 @@ class ConnectionService implements ConnectionSession {
   Future<void> reset() async {
     await repository.reset();
     currentProfile = null;
+    _confirmed = false;
   }
 
   ConnectionProfile _requireProfile() {
     final profile = currentProfile;
-    if (profile == null) {
+    if (profile == null || !_confirmed) {
       throw StateError('A compatible backend must be configured first.');
     }
     return profile;

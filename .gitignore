@@ -37,6 +37,10 @@ migrate_working_dir/
 hs_err_pid*.log
 Thumbs.db
 *.tmp
+.env
+.env.*
+!.env.example
+artifacts/
 
 # Symbolication related
 app.*.symbols

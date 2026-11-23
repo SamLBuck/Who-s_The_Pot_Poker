@@ -28,21 +28,21 @@ public class RoomEventBroadcaster {
         unsubscribe(session);
         String normalizedRoomCode = roomCode.toUpperCase();
         roomBySessionId.put(session.getId(), normalizedRoomCode);
-        sessionsByRoom.computeIfAbsent(normalizedRoomCode, key -> ConcurrentHashMap.newKeySet()).add(session);
+        addSession(sessionsByRoom, normalizedRoomCode, session);
     }
 
     public void subscribeTable(WebSocketSession session, String roomCode) {
         unsubscribe(session);
         String normalizedRoomCode = roomCode.toUpperCase();
         tableRoomBySessionId.put(session.getId(), normalizedRoomCode);
-        tableSessionsByRoom.computeIfAbsent(normalizedRoomCode, key -> ConcurrentHashMap.newKeySet()).add(session);
+        addSession(tableSessionsByRoom, normalizedRoomCode, session);
     }
 
     public void subscribePlayer(WebSocketSession session, String roomCode, String playerId) {
         unsubscribe(session);
         String key = playerKey(roomCode, playerId);
         playerKeyBySessionId.put(session.getId(), key);
-        playerSessionsByRoomAndPlayer.computeIfAbsent(key, ignored -> ConcurrentHashMap.newKeySet()).add(session);
+        addSession(playerSessionsByRoomAndPlayer, key, session);
     }
 
     public void unsubscribe(WebSocketSession session) {
@@ -105,14 +105,22 @@ public class RoomEventBroadcaster {
             String key,
             WebSocketSession session
     ) {
-        Set<WebSocketSession> sessions = sessionsByKey.get(key);
-        if (sessions == null) {
-            return;
-        }
-        sessions.remove(session);
-        if (sessions.isEmpty()) {
-            sessionsByKey.remove(key);
-        }
+        sessionsByKey.computeIfPresent(key, (ignored, sessions) -> {
+            sessions.remove(session);
+            return sessions.isEmpty() ? null : sessions;
+        });
+    }
+
+    private void addSession(
+            ConcurrentHashMap<String, Set<WebSocketSession>> sessionsByKey,
+            String key,
+            WebSocketSession session
+    ) {
+        sessionsByKey.compute(key, (ignored, sessions) -> {
+            Set<WebSocketSession> updated = sessions == null ? ConcurrentHashMap.newKeySet() : sessions;
+            updated.add(session);
+            return updated;
+        });
     }
 
     public void publishRoomState(PublicRoomView room) {
@@ -163,8 +171,12 @@ public class RoomEventBroadcaster {
         }
 
         try {
-            session.sendMessage(new TextMessage(payload));
-        } catch (IOException exception) {
+            // Servlet WebSocket sessions do not support concurrent sends. REST
+            // commands and subscription snapshots can arrive on separate threads.
+            synchronized (session) {
+                session.sendMessage(new TextMessage(payload));
+            }
+        } catch (IOException | IllegalStateException exception) {
             unsubscribe(session);
         }
     }

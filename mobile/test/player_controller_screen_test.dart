@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,38 @@ void main() {
       code: 'ROOM',
       players: [PlayerPreview(id: 'p1', name: 'Ava', chips: 1000)]);
 
+  testWidgets(
+      'completed hand shows server result rather than initial waiting copy',
+      (tester) async {
+    final completed = PrivatePlayerState.fromJson({
+      'roomCode': 'ROOM',
+      'playerId': 'p1',
+      'handId': 'h1',
+      'actionVersion': 8,
+      'handComplete': true,
+      'result': {
+        'completionReason': 'FOLD_WIN',
+        'summary': 'Ben wins 20 chips.',
+        'awards': [
+          {'playerId': 'p2', 'chips': 20}
+        ],
+        'revealedHands': []
+      },
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: PlayerControllerScreen(
+      initialRoom: room,
+      playerName: 'Ava',
+      playerId: 'p1',
+      roomUpdates: StreamController<Never>().stream,
+      playerUpdates: liveValue(completed),
+    )));
+    await tester.pump();
+    expect(find.text('Ben wins 20 chips.'), findsOneWidget);
+    expect(find.textContaining('Waiting for the host to start the table'),
+        findsNothing);
+  });
+
   testWidgets('shows only offered legal controls and wager bounds',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
@@ -22,8 +55,8 @@ void main() {
       initialRoom: room,
       playerName: 'Ava',
       playerId: 'p1',
-      roomUpdates: const Stream.empty(),
-      playerUpdates: Stream.value(state()),
+      roomUpdates: StreamController<Never>().stream,
+      playerUpdates: liveValue(state()),
     )));
     await tester.pump();
     expect(find.text('A♥'), findsOneWidget);
@@ -54,8 +87,8 @@ void main() {
       playerName: 'Ava',
       playerId: 'p1',
       apiClient: client,
-      roomUpdates: const Stream.empty(),
-      playerUpdates: Stream.value(state()),
+      roomUpdates: StreamController<Never>().stream,
+      playerUpdates: liveValue(state()),
     )));
     await tester.pump();
     await tester.tap(find.text('Fold'));
@@ -91,8 +124,8 @@ void main() {
       playerName: 'Ava',
       playerId: 'p1',
       apiClient: client,
-      roomUpdates: const Stream.empty(),
-      playerUpdates: Stream.value(checkOrRaiseState()),
+      roomUpdates: StreamController<Never>().stream,
+      playerUpdates: liveValue(checkOrRaiseState()),
     )));
     await tester.pump();
 
@@ -116,8 +149,8 @@ void main() {
       initialRoom: room,
       playerName: 'Ava',
       playerId: 'p1',
-      roomUpdates: const Stream.empty(),
-      playerUpdates: Stream.value(waitingState()),
+      roomUpdates: StreamController<Never>().stream,
+      playerUpdates: liveValue(waitingState()),
     )));
     await tester.pump();
 
@@ -203,3 +236,5 @@ PrivatePlayerState waitingState() => const PrivatePlayerState(
       handComplete: false,
       actionOpportunity: null,
     );
+
+Stream<T> liveValue<T>(T value) => (StreamController<T>()..add(value)).stream;

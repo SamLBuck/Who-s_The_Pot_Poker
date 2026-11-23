@@ -31,6 +31,6 @@
 
 ## Notes
 
-- Validation passed on the first review iteration.
+- Functional, acceptance, and readiness coverage passed on the first review iteration. The two implementation-detail purity checks above remain intentionally unchecked because this platform-delivery specification necessarily names required platforms, build variants, and validation environments.
 - Android-first delivery and Apple validation on the available Mac Mini are explicit; public-store distribution remains out of scope.
 - Manual backend address entry is the documented default, so no discovery decision blocks planning.

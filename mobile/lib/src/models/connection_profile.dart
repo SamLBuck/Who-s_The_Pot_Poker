@@ -85,9 +85,31 @@ class ConnectionProfile {
   final String websocketEndpoint;
   final DateTime? lastValidatedAt;
 
+  static bool inputUsesLoopback(String input) {
+    final uri = Uri.tryParse(input.trim());
+    return uri != null && uri.hasAuthority && isLoopbackHost(uri.host);
+  }
+
+  static bool isLoopbackHost(String host) {
+    final normalized = host.toLowerCase();
+    return normalized == 'localhost' ||
+        normalized == '::1' ||
+        _isIpv4Loopback(normalized);
+  }
+
+  static bool _isIpv4Loopback(String host) {
+    final octets = host.split('.');
+    if (octets.length != 4) {
+      return false;
+    }
+    final values = octets.map(int.tryParse).toList();
+    return values
+            .every((value) => value != null && value >= 0 && value <= 255) &&
+        values.first == 127;
+  }
+
   bool get isLoopback {
-    final host = Uri.parse(origin).host.toLowerCase();
-    return host == 'localhost' || host == '::1' || host.startsWith('127.');
+    return isLoopbackHost(Uri.parse(origin).host);
   }
 
   String? get loopbackGuidance => isLoopback

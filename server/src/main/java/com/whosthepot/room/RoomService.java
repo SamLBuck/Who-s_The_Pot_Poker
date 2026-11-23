@@ -15,6 +15,7 @@ public class RoomService {
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Room> roomsByCode = new ConcurrentHashMap<>();
     private final RoomEventBroadcaster roomEventBroadcaster;
+    private final Map<String, String> playerTokens = new ConcurrentHashMap<>();
 
     public RoomService(RoomEventBroadcaster roomEventBroadcaster) {
         this.roomEventBroadcaster = roomEventBroadcaster;
@@ -40,7 +41,19 @@ public class RoomService {
         room.addPlayer(new PlayerSeat(playerId, request.playerName(), STARTING_CHIPS));
         PublicRoomView publicRoom = room.publicView();
         roomEventBroadcaster.publishRoomState(publicRoom);
-        return new JoinRoomResponse(room.code(), playerId, publicRoom);
+        String playerToken = UUID.randomUUID().toString();
+        playerTokens.put(room.code() + ":" + playerId, playerToken);
+        return new JoinRoomResponse(room.code(), playerId, playerToken, publicRoom);
+    }
+
+    public void requirePlayerToken(String roomCode, String playerId, String token) {
+        Room room = requireRoom(roomCode);
+        String expected = playerTokens.get(room.code() + ":" + playerId);
+        if (expected == null || token == null || !java.security.MessageDigest.isEqual(
+                expected.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                token.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            throw new HandActionException("UNAUTHORIZED_PLAYER", "Player credentials are invalid. Join the room again.", null, null);
+        }
     }
 
     public PublicRoomView publicRoom(String roomCode) {

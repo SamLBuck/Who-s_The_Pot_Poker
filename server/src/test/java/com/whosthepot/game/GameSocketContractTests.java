@@ -86,6 +86,106 @@ class GameSocketContractTests {
         assertThat(payload.toString()).doesNotContain("holeCards");
     }
 
+    @Test
+    void realCredentialsBlockCardTheftAndNeverAppearInPublicState() throws Exception {
+        RoomEventBroadcaster broadcaster = new RoomEventBroadcaster(mapper);
+        RoomService service = new RoomService(broadcaster);
+        GameSocketHandler handler = new GameSocketHandler(mapper, service, broadcaster);
+        var room = service.createRoom(new com.whosthepot.room.CreateRoomRequest("Host"));
+        var ava = service.joinRoom(new com.whosthepot.room.JoinRoomRequest(room.roomCode(), "Ava"));
+        var ben = service.joinRoom(new com.whosthepot.room.JoinRoomRequest(room.roomCode(), "Ben"));
+        service.startHand(room.roomCode(), room.administratorId());
+        CapturingSession attacker = new CapturingSession("attacker");
+        for (String token : List.of("", ava.playerId(), ben.playerToken())) {
+            handler.handleTextMessage(attacker, new TextMessage(mapper.writeValueAsString(Map.of(
+                    "type", "subscribe_player", "roomCode", room.roomCode(),
+                    "playerId", ava.playerId(), "playerToken", token))));
+            assertThat(attacker.last()).contains("UNAUTHORIZED_PLAYER").doesNotContain("holeCards");
+        }
+        CapturingSession player = new CapturingSession("authorized");
+        handler.handleTextMessage(player, new TextMessage(mapper.writeValueAsString(Map.of(
+                "type", "subscribe_player", "roomCode", room.roomCode(),
+                "playerId", ava.playerId(), "playerToken", ava.playerToken()))));
+        assertThat(player.last()).contains("holeCards", ava.playerId()).doesNotContain(ben.playerToken());
+        String publicState = mapper.writeValueAsString(service.currentTableState(room.roomCode()))
+                + mapper.writeValueAsString(service.publicRoom(room.roomCode()));
+        assertThat(publicState).doesNotContain("holeCards", "playerToken", ava.playerToken(), ben.playerToken(), room.administratorId());
+        int errors = attacker.messages.size();
+        broadcaster.publishPlayerState(service.currentPlayerState(room.roomCode(), ava.playerId()));
+        assertThat(attacker.messages).hasSize(errors);
+    }
+
+    @Test
+    void malformedMessagesReturnSafeErrorsAndConnectionCanStillSubscribe() throws Exception {
+        var broadcaster = new RoomEventBroadcaster(mapper);
+        var service = new RoomService(broadcaster);
+        var handler = new GameSocketHandler(mapper, service, broadcaster);
+        var session = new CapturingSession("malformed");
+        for (String input : List.of("{", "null", "[]")) {
+            handler.handleTextMessage(session, new TextMessage(input));
+            assertThat(session.last()).contains("INVALID_SUBSCRIPTION");
+        }
+    }
+
+    @Test
+    void failedSocketDoesNotPreventHealthyRecipientsReceivingState() throws Exception {
+        var broadcaster = new RoomEventBroadcaster(mapper);
+        var broken = mock(WebSocketSession.class);
+        when(broken.getId()).thenReturn("broken");
+        when(broken.isOpen()).thenReturn(true);
+        org.mockito.Mockito.doThrow(new IllegalStateException("Socket closing"))
+                .when(broken).sendMessage(org.mockito.ArgumentMatchers.any());
+        var healthy = new CapturingSession("healthy");
+        broadcaster.subscribeTable(broken, "ROOM");
+        broadcaster.subscribeTable(healthy, "ROOM");
+        broadcaster.publishTableState(tableState());
+        broadcaster.publishTableState(tableState());
+        assertThat(healthy.messages).hasSize(2);
+        org.mockito.Mockito.verify(broken, org.mockito.Mockito.times(1))
+                .sendMessage(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void concurrentUnsubscribeCannotDiscardANewSubscriptionForTheSameRoom() throws Exception {
+        var broadcaster = new RoomEventBroadcaster(mapper);
+        var oldSession = new CapturingSession("old");
+        var replacement = new CapturingSession("replacement");
+        broadcaster.subscribeTable(oldSession, "ROOM");
+
+        var sessions = tableSessions(broadcaster);
+        var coordinatedSet = new BlockingEmptyCheckSet();
+        coordinatedSet.add(oldSession);
+        sessions.put("ROOM", coordinatedSet);
+
+        var unsubscribe = java.util.concurrent.CompletableFuture.runAsync(
+                () -> broadcaster.unsubscribe(oldSession));
+        assertThat(coordinatedSet.emptyCheckEntered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+        var subscribeThread = new java.util.concurrent.atomic.AtomicReference<Thread>();
+        var subscribe = java.util.concurrent.CompletableFuture.runAsync(() -> {
+            subscribeThread.set(Thread.currentThread());
+            broadcaster.subscribeTable(replacement, "ROOM");
+        });
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while (!subscribe.isDone()
+                && (subscribeThread.get() == null || subscribeThread.get().getState() != Thread.State.BLOCKED)
+                && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
+        try {
+            assertThat(subscribe.isDone()
+                    || (subscribeThread.get() != null && subscribeThread.get().getState() == Thread.State.BLOCKED))
+                    .isTrue();
+        } finally {
+            coordinatedSet.allowEmptyCheckToReturn.countDown();
+        }
+
+        unsubscribe.get(5, java.util.concurrent.TimeUnit.SECONDS);
+        subscribe.get(5, java.util.concurrent.TimeUnit.SECONDS);
+        broadcaster.publishTableState(tableState());
+        assertThat(replacement.messages).hasSize(1);
+    }
+
     private PublicTableState tableState() {
         return new PublicTableState("ROOM", "hand", 3, List.of(), List.of(), "preflop", "p1", "p1", "p2", "p1",
                 5, 10, 10, 15, false, null, List.of(), null, HandState.NO_SIDE_POTS_LIMITATION, null);
@@ -96,6 +196,58 @@ class GameSocketContractTests {
                 List.of(new Card(rank, Card.Suit.SPADES), new Card(Card.Rank.KING, Card.Suit.HEARTS)),
                 List.of(), "preflop", 990, 10, 0, false, true, 15, false,
                 new ActionOpportunity("hand", 3, List.of(BettingAction.CHECK), 0, null, null), null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.concurrent.ConcurrentHashMap<String, java.util.Set<WebSocketSession>> tableSessions(
+            RoomEventBroadcaster broadcaster
+    ) throws ReflectiveOperationException {
+        var field = RoomEventBroadcaster.class.getDeclaredField("tableSessionsByRoom");
+        field.setAccessible(true);
+        return (java.util.concurrent.ConcurrentHashMap<String, java.util.Set<WebSocketSession>>) field.get(broadcaster);
+    }
+
+    private static final class BlockingEmptyCheckSet extends java.util.AbstractSet<WebSocketSession> {
+        private final java.util.Set<WebSocketSession> delegate = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        private final java.util.concurrent.CountDownLatch emptyCheckEntered = new java.util.concurrent.CountDownLatch(1);
+        private final java.util.concurrent.CountDownLatch allowEmptyCheckToReturn = new java.util.concurrent.CountDownLatch(1);
+        private final java.util.concurrent.atomic.AtomicBoolean blockNextEmptyCheck =
+                new java.util.concurrent.atomic.AtomicBoolean(true);
+
+        @Override
+        public java.util.Iterator<WebSocketSession> iterator() {
+            return delegate.iterator();
+        }
+
+        @Override
+        public int size() {
+            return delegate.size();
+        }
+
+        @Override
+        public boolean add(WebSocketSession session) {
+            return delegate.add(session);
+        }
+
+        @Override
+        public boolean remove(Object session) {
+            return delegate.remove(session);
+        }
+
+        @Override
+        public boolean isEmpty() {
+            boolean empty = delegate.isEmpty();
+            if (empty && blockNextEmptyCheck.compareAndSet(true, false)) {
+                emptyCheckEntered.countDown();
+                try {
+                    allowEmptyCheckToReturn.await();
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while coordinating subscription race", exception);
+                }
+            }
+            return empty;
+        }
     }
 
     private static final class CapturingSession implements WebSocketSession {

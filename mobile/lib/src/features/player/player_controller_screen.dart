@@ -8,6 +8,7 @@ import '../../models/room_state.dart';
 import '../../network/api_client.dart';
 import '../../network/connection_service.dart';
 import '../../network/live_game_client.dart';
+import '../connection/disconnected_banner.dart';
 
 class JoinTableScreen extends StatefulWidget {
   const JoinTableScreen({super.key, required this.connectionSession});
@@ -55,6 +56,7 @@ class _JoinTableScreenState extends State<JoinTableScreen> {
             initialRoom: RoomState.fromResponse(response),
             playerName: displayName,
             playerId: playerId,
+            playerToken: response['playerToken']?.toString() ?? '',
             connectionSession: widget.connectionSession,
           ),
         ),
@@ -64,7 +66,9 @@ class _JoinTableScreenState extends State<JoinTableScreen> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not join room: $error')),
+        SnackBar(
+            content: Text(
+                'Could not join room. Check the room code and connection, then retry.')),
       );
     } finally {
       if (mounted) {
@@ -146,6 +150,7 @@ class PlayerControllerScreen extends StatefulWidget {
     required this.initialRoom,
     required this.playerName,
     required this.playerId,
+    this.playerToken = '',
     this.roomUpdates,
     this.playerUpdates,
     this.apiClient,
@@ -155,6 +160,7 @@ class PlayerControllerScreen extends StatefulWidget {
   final RoomState initialRoom;
   final String playerName;
   final String playerId;
+  final String playerToken;
   final Stream<RoomState>? roomUpdates;
   final Stream<PrivatePlayerState>? playerUpdates;
   final ApiClient? apiClient;
@@ -210,27 +216,29 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
         }
         setState(() {
           _room = room;
-          _connectionError = null;
         });
       },
       onError: (Object error) {
         if (!mounted) {
           return;
         }
-        setState(() => _connectionError = error.toString());
+        setState(() => _connectionError =
+            'Disconnected. Showing the last received state.');
       },
       onDone: () {
         if (!mounted || _connectionError != null) {
           return;
         }
-        setState(() => _connectionError = 'Disconnected from room updates.');
+        setState(() => _connectionError =
+            'Disconnected. Showing the last received state.');
       },
     );
   }
 
   void _subscribeToPlayer() {
     _playerSubscription = (widget.playerUpdates ??
-            _playerLiveClient!.subscribeToPlayer(_room.code, widget.playerId))
+            _playerLiveClient!.subscribeToPlayer(_room.code, widget.playerId,
+                playerToken: widget.playerToken))
         .listen(
       (state) {
         if (!mounted) {
@@ -242,12 +250,20 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
         if (!mounted) {
           return;
         }
-        setState(() => _connectionError = error.toString());
+        setState(() => _connectionError =
+            'Disconnected. Showing the last received state.');
+      },
+      onDone: () {
+        if (mounted) {
+          setState(() => _connectionError =
+              'Disconnected. Showing the last received state.');
+        }
       },
     );
   }
 
   Future<void> _act(String action, {int amount = 0}) async {
+    if (_connectionError != null) return;
     setState(() {
       _isActing = true;
       _actionError = null;
@@ -256,6 +272,7 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
       await _apiClient.act(
         roomCode: _room.code,
         playerId: widget.playerId,
+        playerToken: widget.playerToken,
         handId: _privateState!.handId,
         actionVersion: _privateState!.actionVersion,
         action: action,
@@ -265,7 +282,9 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
       if (!mounted) {
         return;
       }
-      setState(() => _actionError = error.toString());
+      setState(() => _actionError = error is ApiException
+          ? error.toString()
+          : 'Action failed. Check your connection and wait for the latest state.');
     } finally {
       if (mounted) {
         setState(() => _isActing = false);
@@ -290,21 +309,29 @@ class _PlayerControllerScreenState extends State<PlayerControllerScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              inHand
-                  ? 'Hello ${widget.playerName}.'
-                  : 'Waiting for the host to start the table, ${widget.playerName}.',
+              _privateState?.handComplete == true
+                  ? 'Hand complete. See the result below.'
+                  : inHand
+                      ? 'Hello ${widget.playerName}.'
+                      : 'Waiting for the host to start the table, ${widget.playerName}.',
             ),
             const SizedBox(height: 20),
             if (_connectionError != null) ...[
-              _ConnectionErrorBanner(message: _connectionError!),
+              DisconnectedBanner(connectionSession: widget.connectionSession),
               const SizedBox(height: 16),
             ],
             if (_privateState != null) ...[
+              if (_privateState!.handComplete &&
+                  _privateState!.result != null) ...[
+                Text(_privateState!.result!.summary,
+                    style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 16),
+              ],
               _HoleCardsView(state: _privateState!),
               const SizedBox(height: 16),
               _ActionPanel(
                 state: _privateState!,
-                isActing: _isActing,
+                isActing: _isActing || _connectionError != null,
                 onAction: _act,
               ),
               if (_actionError != null) ...[

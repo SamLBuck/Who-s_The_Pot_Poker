@@ -53,3 +53,22 @@ Before opening the Flutter application, verify from the physical device that
 `http://<windows-lan-address>:8081/api/health` returns exactly
 `{"status":"ok"}`. Enter `http://<windows-lan-address>:8081` in the app; never
 use `localhost` or `127.0.0.1` for a backend running on another computer.
+
+## Private-test authorization and packaging
+
+Join responses return a secret `playerToken` in addition to the public `playerId`.
+REST hand actions require `Authorization: Bearer <playerToken>`; private WebSocket
+subscriptions require the matching `playerToken` field. Missing/wrong credentials
+receive `UNAUTHORIZED_PLAYER`. The room creator's `administratorId` is a separate
+secret host capability. Never log or share these credentials; deploy server and
+client together because older clients cannot act or subscribe privately.
+
+Rooms admit at most ten players. Names are bounded to forty characters. Room
+codes permit public observation and joining; they are invitations, not player
+credentials. There is no room expiry/rate limit or session restoration, so keep
+this trial on a trusted LAN/private network and use one server instance.
+
+`mvn verify` produces `target/server-0.0.1-SNAPSHOT.jar`. Run with Java 21.
+Hosted private tests require HTTPS/WSS, restricted access and an owner-approved
+release process. For privacy-safe operation disable Spring debug/trace flags and
+request/response body logging.

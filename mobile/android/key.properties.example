@@ -1,0 +1,7 @@
+# Copy to key.properties locally and fill with your owner-controlled signing key.
+# This example contains no secrets. Never commit key.properties or the keystore.
+# Use an absolute path with forward slashes on Windows.
+storeFile=C:/private-signing/whos-the-pot.jks
+storePassword=REPLACE_LOCALLY
+keyAlias=REPLACE_LOCALLY
+keyPassword=REPLACE_LOCALLY

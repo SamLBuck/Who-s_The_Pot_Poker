@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,8 +47,12 @@ public class RoomController {
     @PostMapping("/rooms/{roomCode}/hand/action")
     public HandActionResponse act(
             @PathVariable String roomCode,
-            @Valid @RequestBody BettingActionRequest request
+            @Valid @RequestBody BettingActionRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authorization
     ) {
+        String token = authorization != null && authorization.startsWith("Bearer ")
+                ? authorization.substring(7) : null;
+        roomService.requirePlayerToken(roomCode, request.playerId(), token);
         return roomService.actAndRespond(roomCode, request);
     }
 }

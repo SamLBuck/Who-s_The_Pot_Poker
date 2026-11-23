@@ -11,7 +11,7 @@ public class RoomExceptionHandler {
     @ExceptionHandler(HandActionException.class)
     public ResponseEntity<ErrorResponse> handAction(HandActionException exception) {
         HttpStatus status = switch (exception.code()) {
-            case "NOT_HOST" -> HttpStatus.FORBIDDEN;
+            case "UNAUTHORIZED_PLAYER", "NOT_HOST" -> HttpStatus.FORBIDDEN;
             case "INSUFFICIENT_ELIGIBLE_PLAYERS", "ILLEGAL_ACTION", "INVALID_AMOUNT" -> HttpStatus.BAD_REQUEST;
             default -> HttpStatus.CONFLICT;
         };

@@ -5,21 +5,33 @@ import '../connection/connection_setup_screen.dart';
 import '../player/player_controller_screen.dart';
 import '../table/table_display_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.connectionSession});
 
   final ConnectionSession connectionSession;
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  ConnectionSession get connectionSession => widget.connectionSession;
+
+  @override
   Widget build(BuildContext context) {
+    if (!connectionSession.isConfigured) {
+      return ConnectionSetupScreen(
+          connectionSession: connectionSession,
+          onConnected: () => setState(() {}));
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text("Who's the Pot"),
         actions: [
           IconButton(
             tooltip: 'Connection settings',
-            onPressed: () {
-              Navigator.of(context).push(
+            onPressed: () async {
+              await Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => ConnectionSetupScreen(
                     connectionSession: connectionSession,
@@ -28,6 +40,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
               );
+              if (mounted) setState(() {});
             },
             icon: const Icon(Icons.settings_ethernet),
           ),

@@ -21,6 +21,7 @@ class RoomControllerHandContractTests {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired RoomService roomService;
+    private final java.util.Map<String, String> tokens = new java.util.HashMap<>();
 
     @Test
     void hostCanStartAndCompleteAHandThroughTheRestContract() throws Exception {
@@ -60,7 +61,7 @@ class RoomControllerHandContractTests {
     @Test
     void inactiveAndInvalidAmountFailuresUseStableCodesWithoutMutation() throws Exception {
         Fixture fixture = createRoomWithTwoPlayers();
-        act(fixture.roomCode, "missing", "none", 0, "FOLD", 0)
+        act(fixture.roomCode, tokens.keySet().iterator().next(), "none", 0, "FOLD", 0)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("HAND_NOT_ACTIVE"));
 
@@ -107,6 +108,32 @@ class RoomControllerHandContractTests {
         assertThat(roomService.currentTableState(fixture.roomCode)).isEqualTo(before);
     }
 
+    @Test
+    void leakedPlayerIdsAndOtherPlayersTokensCannotAuthorizeActions() throws Exception {
+        Fixture fixture = createRoomWithTwoPlayers();
+        roomService.startHand(fixture.roomCode, fixture.administratorId);
+        var before = roomService.currentTableState(fixture.roomCode);
+        String actor = before.currentTurnPlayerId();
+        String otherToken = tokens.entrySet().stream().filter(e -> !e.getKey().equals(actor)).findFirst().orElseThrow().getValue();
+        String payload = objectMapper.writeValueAsString(java.util.Map.of(
+                "playerId", actor, "handId", before.handId(), "actionVersion", before.actionVersion(), "action", "FOLD", "amount", 0));
+        for (String credential : java.util.List.of("", "Bearer " + actor, "Bearer " + otherToken)) {
+            mockMvc.perform(post("/api/rooms/{roomCode}/hand/action", fixture.roomCode)
+                    .header("Authorization", credential).contentType(MediaType.APPLICATION_JSON).content(payload))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("UNAUTHORIZED_PLAYER"));
+            assertThat(roomService.currentTableState(fixture.roomCode)).isEqualTo(before);
+        }
+    }
+
+    @Test
+    void roomCapacityRejectsEleventhPlayerWithoutMutatingSeats() {
+        var room = roomService.createRoom(new CreateRoomRequest("Host"));
+        for (int i = 0; i < 10; i++) roomService.joinRoom(new JoinRoomRequest(room.roomCode(), "Player " + i));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> roomService.joinRoom(new JoinRoomRequest(room.roomCode(), "Overflow")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("full");
+        assertThat(roomService.publicRoom(room.roomCode()).players()).hasSize(10);
+    }
+
     private org.springframework.test.web.servlet.ResultActions act(
             String roomCode, String playerId, String handId, long version, String action, int amount
     ) throws Exception {
@@ -114,13 +141,16 @@ class RoomControllerHandContractTests {
                 "playerId", playerId, "handId", handId, "actionVersion", version,
                 "action", action, "amount", amount)));
         return mockMvc.perform(post("/api/rooms/{roomCode}/hand/action", roomCode)
+                .header("Authorization", "Bearer " + tokens.get(playerId))
                 .contentType(MediaType.APPLICATION_JSON).content(payload));
     }
 
     private Fixture createRoomWithTwoPlayers() {
         CreateRoomResponse room = roomService.createRoom(new CreateRoomRequest("Host"));
-        roomService.joinRoom(new JoinRoomRequest(room.roomCode(), "Ava"));
-        roomService.joinRoom(new JoinRoomRequest(room.roomCode(), "Ben"));
+        for (String name : java.util.List.of("Ava", "Ben")) {
+            JoinRoomResponse player = roomService.joinRoom(new JoinRoomRequest(room.roomCode(), name));
+            tokens.put(player.playerId(), player.playerToken());
+        }
         return new Fixture(room.roomCode(), room.administratorId());
     }
 

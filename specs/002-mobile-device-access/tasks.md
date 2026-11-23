@@ -63,9 +63,9 @@
 - [X] T017 [US1] Implement the backend address editor, validation state, connection test, save/reset controls, and physical-device loopback guidance in `mobile/lib/src/features/connection/connection_setup_screen.dart`
 - [X] T018 [US1] Gate room actions on a compatible profile and expose connection settings from the home flow in `mobile/lib/src/app.dart`
 - [X] T019 [US1] Wire table and player flows to the configured clients without changing authoritative gameplay or private-view routing in `mobile/lib/src/features/table/table_display_screen.dart` and `mobile/lib/src/features/player/player_controller_screen.dart`
-- [ ] T020 [US1] Declare Android internet access and an explicit cleartext-denied default in `mobile/android/app/src/main/AndroidManifest.xml`, enable cleartext only through `mobile/android/app/src/debug/AndroidManifest.xml` and `mobile/android/app/src/debug/res/xml/network_security_config.xml`, and verify merged Debug permits it while merged Release denies it
+- [X] T020 [US1] Declare Android internet access and an explicit cleartext-denied default in `mobile/android/app/src/main/AndroidManifest.xml`, enable cleartext only through `mobile/android/app/src/debug/AndroidManifest.xml` and `mobile/android/app/src/debug/res/xml/network_security_config.xml`, and verify merged Debug permits it while merged Release denies it
 - [X] T021 [US1] Document the LAN bind override, private-profile Windows Firewall scope, LAN address discovery, and health verification in `server/server-readme.md`
-- [ ] T022 [US1] Produce a successful Android debug artifact with `flutter build apk --debug` and record its path, Flutter/framework/Dart versions, effective API 24-or-documented-higher minimum, compile/target SDKs, and host toolchain evidence in `specs/002-mobile-device-access/validation/android.md`
+- [X] T022 [US1] Produce a successful Android debug artifact with `flutter build apk --debug` and record its path, Flutter/framework/Dart versions, effective API 24-or-documented-higher minimum, compile/target SDKs, and host toolchain evidence in `specs/002-mobile-device-access/validation/android.md`
 - [ ] T023 [US1] Install and exercise table/player modes on at least two physical Android devices, verify restart persistence and pre-showdown privacy, and have an unfamiliar tester complete the fresh-install instructions-to-home flow within two minutes, recording device/OS, timing, and outcomes in `specs/002-mobile-device-access/validation/android.md`
 
 **Checkpoint**: Android is independently installable and playable against a same-network backend.
@@ -80,13 +80,13 @@
 
 ### Tests for User Story 2
 
-- [ ] T024 [P] [US2] Extend shared setup, table-display, and player-controller widget coverage with representative iPhone/iPad sizes in portrait/landscape with safe areas at 100% and 200% text scale in `mobile/test/mobile_layout_test.dart`
-- [ ] T025 [P] [US2] Add a platform-agnostic mixed-client contract test proving configured REST/WebSocket flows preserve action versions and audience privacy in `mobile/test/mixed_platform_contract_test.dart`
+- [X] T024 [P] [US2] Extend shared setup, table-display, and player-controller widget coverage with representative iPhone/iPad sizes in portrait/landscape with safe areas at 100% and 200% text scale in `mobile/test/mobile_layout_test.dart`
+- [X] T025 [P] [US2] Add a platform-agnostic mixed-client contract test proving configured REST/WebSocket flows preserve action versions and audience privacy in `mobile/test/mixed_platform_contract_test.dart`
 
 ### Implementation for User Story 2
 
-- [ ] T026 [US2] Add Apple local-network usage text without Bonjour discovery or ATS exceptions in `mobile/ios/Runner/Info.plist`, create the debug-only ATS allowance in `mobile/ios/Runner/Info-Debug.plist`, and point only Debug—not Profile/Release—at it in `mobile/ios/Runner.xcodeproj/project.pbxproj`
-- [ ] T027 [US2] Document pinning the Mac Mini to Flutter 3.38.5 revision `f6ff1529fd6d8af5f706051d9251ac9231c83407`, Xcode prerequisites, team selection, development signing, install/run commands, and permission prompts in `mobile/mobile-app-readme.md`
+- [X] T026 [US2] Add Apple local-network usage text without Bonjour discovery or ATS exceptions in `mobile/ios/Runner/Info.plist`, create the debug-only ATS allowance in `mobile/ios/Runner/Info-Debug.plist`, and point only Debug—not Profile/Release—at it in `mobile/ios/Runner.xcodeproj/project.pbxproj`
+- [X] T027 [US2] Document pinning the Mac Mini to Flutter 3.38.5 revision `f6ff1529fd6d8af5f706051d9251ac9231c83407`, Xcode prerequisites, team selection, development signing, install/run commands, and permission prompts in `mobile/mobile-app-readme.md`
 - [ ] T028 [US2] On the Mac Mini, pin and verify the planned Flutter revision, confirm Debug/Release/Profile `INFOPLIST_FILE` settings plus source/processed plist transport keys, produce a successful unsigned iOS Debug compilation, and record Flutter/framework/Dart, Xcode, effective iOS 13.0-or-documented-higher floor, transport-boundary, and artifact evidence in `specs/002-mobile-device-access/validation/apple.md`
 - [ ] T029 [US2] Development-sign, install, and exercise both modes on physical Apple hardware, verify restart persistence and privacy, and have an unfamiliar tester complete the fresh-install instructions-to-home flow within two minutes, recording device/OS, timing, and outcomes in `specs/002-mobile-device-access/validation/apple.md`
 - [ ] T030 [US2] Complete and record one Apple-only hand plus mixed Android/Apple fold-win and showdown hands with matching versions, actors, boards, awards, and private-card boundaries in `specs/002-mobile-device-access/validation/mixed-platform.md`
@@ -103,16 +103,16 @@
 
 ### Tests for User Story 3
 
-- [ ] T031 [P] [US3] Add failing classification tests for malformed origins, transport failures, timeouts, non-success statuses, malformed health bodies, and incompatible services in `mobile/test/connection_diagnostic_test.dart`
-- [ ] T032 [P] [US3] Add failing widget tests for retry/edit recovery and privacy-safe diagnostic copy in `mobile/test/connection_setup_screen_test.dart`
-- [ ] T033 [P] [US3] Add failing table/player tests for interrupted live streams preserving the last authoritative state and exposing connection settings without local progression in `mobile/test/disconnected_game_screen_test.dart`
+- [X] T031 [P] [US3] Add failing classification tests for malformed origins, transport failures, timeouts, non-success statuses, malformed health bodies, and incompatible services in `mobile/test/connection_diagnostic_test.dart`
+- [X] T032 [P] [US3] Add failing widget tests for retry/edit recovery and privacy-safe diagnostic copy in `mobile/test/connection_setup_screen_test.dart`
+- [X] T033 [P] [US3] Add failing table/player tests for interrupted live streams preserving the last authoritative state and exposing connection settings without local progression in `mobile/test/disconnected_game_screen_test.dart`
 
 ### Implementation for User Story 3
 
-- [ ] T034 [US3] Implement the contracted diagnostic taxonomy and sanitized failure mapping in `mobile/lib/src/models/connection_profile.dart` and `mobile/lib/src/network/connection_service.dart`
-- [ ] T035 [US3] Render actionable invalid, unreachable, incompatible, retry, and edit states without raw exceptions in `mobile/lib/src/features/connection/connection_setup_screen.dart`
-- [ ] T036 [US3] Preserve last authoritative snapshots and provide disconnected/settings actions when live streams end in `mobile/lib/src/features/table/table_display_screen.dart` and `mobile/lib/src/features/player/player_controller_screen.dart`
-- [ ] T037 [US3] Audit diagnostic, REST, and WebSocket failure surfaces for response bodies, private cards, credentials, and stack traces in `mobile/lib/src/network/` and `mobile/lib/src/features/`
+- [X] T034 [US3] Implement the contracted diagnostic taxonomy and sanitized failure mapping in `mobile/lib/src/models/connection_profile.dart` and `mobile/lib/src/network/connection_service.dart`
+- [X] T035 [US3] Render actionable invalid, unreachable, incompatible, retry, and edit states without raw exceptions in `mobile/lib/src/features/connection/connection_setup_screen.dart`
+- [X] T036 [US3] Preserve last authoritative snapshots and provide disconnected/settings actions when live streams end in `mobile/lib/src/features/table/table_display_screen.dart` and `mobile/lib/src/features/player/player_controller_screen.dart`
+- [X] T037 [US3] Audit diagnostic, REST, and WebSocket failure surfaces for response bodies, private cards, credentials, and stack traces in `mobile/lib/src/network/` and `mobile/lib/src/features/`
 
 **Checkpoint**: Common local-network setup and interruption failures are actionable and privacy-safe.
 
@@ -122,8 +122,8 @@
 
 **Purpose**: Validate the complete delivery boundary and document reproducible environments without claiming unavailable physical evidence.
 
-- [ ] T038 [P] Update Android/iOS setup, pinned Flutter revision and generated OS floors, debug-only cleartext boundary, release HTTPS/WSS requirement, address persistence, and troubleshooting guidance in `README.md` and `mobile/mobile-app-readme.md`
-- [ ] T039 Run Flutter formatting, analysis, all tests including the full clarified layout matrix and debug/non-debug transport-policy cases, inspect Android Debug/Release merged manifests, build the Android debug artifact, and run the Maven suite; record exact passing or blocked evidence in `specs/002-mobile-device-access/quickstart.md`
+- [X] T038 [P] Update Android/iOS setup, pinned Flutter revision and generated OS floors, debug-only cleartext boundary, release HTTPS/WSS requirement, address persistence, and troubleshooting guidance in `README.md` and `mobile/mobile-app-readme.md`
+- [X] T039 Run Flutter formatting, analysis, all tests including the full clarified layout matrix and debug/non-debug transport-policy cases, inspect Android Debug/Release merged manifests, build the Android debug artifact, and run the Maven suite; record exact passing or blocked evidence in `specs/002-mobile-device-access/quickstart.md`
 - [ ] T040 Reproduce Android setup from a clean Windows checkout and Apple setup from a clean Mac Mini checkout with the same pinned Flutter revision and no source edits, confirming generated minimum OS versions and Debug-versus-Release/Profile transport separation while recording commands, blockers, and outcomes in `specs/002-mobile-device-access/validation/clean-checkout.md`
 - [ ] T041 Rerun the full `specs/002-mobile-device-access/quickstart.md`, verify SC-001 through SC-008 including two-minute unfamiliar-tester setup and the complete layout matrix, confirm Android merged Release configuration and Apple Release/Profile plist inputs lack development cleartext exceptions, and leave any unmet criterion explicitly open
 

@@ -2,13 +2,14 @@
 
 ## Toolchain and artifact
 
-- Date: Pending
+- Date: 2026-11-19 (automated host validation and native Debug build complete)
 - Flutter version/revision: 3.38.5 / `f6ff1529fd6d8af5f706051d9251ac9231c83407`
 - Dart version: 3.10.4
-- Generated/effective minimum OS: Android API 24 (confirm from generated build output)
-- Compile/target SDK: Pending
-- Windows/Android tool versions: Windows 11 Pro 25H2; Android SDK not installed or configured (`flutter doctor -v`, 2026-08-27)
-- Debug artifact/path: Blocked before Gradle invocation because Flutter could not locate an Android SDK
+- Generated/effective minimum OS: Android API 24, confirmed in the Debug and Release merged manifests
+- Compile/target SDK: compile SDK 36 / target SDK 36
+- Windows/Android tool versions: Windows 11 Pro 25H2; Flutter 3.38.5 at `C:\Apps\flutter`; portable Temurin Java 21.0.13+9; Gradle 8.14; Android SDK at `C:\Apps\android-sdk`; Command-line Tools 22.0; platform android-36; Build-Tools 36.0.0 and 35.0.0; NDK 28.2.13676358; CMake 3.22.1; all Android licenses accepted
+- Debug artifact/path: `mobile/build/app/outputs/flutter-apk/app-debug.apk` (rebuilt 2026-11-19; 146,024,061 bytes; SHA-256 `331B8F9B23A33209539056528BA8E5AC1701EF3EEB2889174891869EEAC91F75`)
+- Manifest boundary: Debug merged manifest includes `INTERNET`, `usesCleartextTraffic="true"`, and `networkSecurityConfig="@xml/network_security_config"`; Release includes `INTERNET`, sets `usesCleartextTraffic="false"`, and has no debug network-security config.
 
 ## Physical devices
 
@@ -23,5 +24,5 @@
 - Create/join/start/act/result: Pending.
 - Restart persistence: Pending.
 - Pre-showdown public/private isolation: Pending.
-- Layout matrix reference (phone/tablet, portrait/landscape, 100%/200% text): Pending.
-- Overall result/blockers: Automated Dart analysis and targeted mobile tests pass. Android manifest merge, APK build, installation, and physical-device checks are blocked until Android Studio/SDK tooling is installed and configured.
+- Layout matrix reference (phone/tablet, portrait/landscape, 100%/200% text): Automated in `mobile/test/mobile_layout_test.dart`; all cases verify critical-control reachability and safe-area bounds in the 63-test passing suite.
+- Overall result/blockers: Dependency setup, formatting, analysis, all 63 Flutter tests, Debug and Release manifest inspection, and the Android Debug APK build pass. Installation and physical-device checks remain open because they require two connected Android devices and an unfamiliar tester; SDK licensing is no longer a blocker.

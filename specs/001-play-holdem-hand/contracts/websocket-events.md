@@ -9,8 +9,13 @@ Endpoint: `/ws`. Clients subscribe after connection; server messages are authori
 ```
 
 ```json
-{ "type": "subscribe_player", "roomCode": "ABC123", "playerId": "player-id" }
+{ "type": "subscribe_player", "roomCode": "ABC123", "playerId": "player-id", "playerToken": "secret-player-token" }
 ```
+
+`subscribe_player` requires the secret token returned for that `playerId` by the
+room-join response. A missing or mismatched token returns `UNAUTHORIZED_PLAYER`
+and does not register the session for private snapshots. Public room/table
+subscriptions do not require a player credential.
 
 ## Public table snapshot
 
@@ -30,7 +35,9 @@ Both snapshot audiences receive the immutable result. For `FOLD_WIN`, `revealedH
 { "type": "error", "code": "INVALID_SUBSCRIPTION", "message": "Player is not in this room." }
 ```
 
-Errors contain no private cards or internal state. An action rejected over REST does not cause a state event.
+Authorization failures use `UNAUTHORIZED_PLAYER`. Errors contain no private
+cards, credentials, or internal state. An action rejected over REST does not
+cause a state event.
 
 ## Ordering rules
 

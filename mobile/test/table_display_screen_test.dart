@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whos_the_pot/src/features/table/table_display_screen.dart';
@@ -70,8 +71,8 @@ void main() {
         home: TableDisplayScreen(
       initialRoom: const RoomState(code: 'ROOM', players: []),
       administratorId: 'admin',
-      roomUpdates: const Stream.empty(),
-      tableUpdates: Stream.value(table),
+      roomUpdates: StreamController<Never>().stream,
+      tableUpdates: liveValue(table),
     )));
     await tester.pump();
 
@@ -160,8 +161,8 @@ void main() {
       home: TableDisplayScreen(
         initialRoom: const RoomState(code: 'ROOM', players: []),
         administratorId: 'admin',
-        roomUpdates: const Stream.empty(),
-        tableUpdates: Stream.value(table),
+        roomUpdates: StreamController<Never>().stream,
+        tableUpdates: liveValue(table),
       ),
     ));
     await tester.pump();
@@ -179,3 +180,5 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+Stream<T> liveValue<T>(T value) => (StreamController<T>()..add(value)).stream;

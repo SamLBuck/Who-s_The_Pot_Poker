@@ -58,9 +58,7 @@ class _ConnectionSetupScreenState extends State<ConnectionSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = widget.connectionSession.currentProfile;
-    final loopback =
-        _controller.text.trim().toLowerCase().contains('localhost') ||
-            _controller.text.trim().contains('127.0.0.1');
+    final loopback = ConnectionProfile.inputUsesLoopback(_controller.text);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Backend connection'),
@@ -76,12 +74,13 @@ class _ConnectionSetupScreenState extends State<ConnectionSetupScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Enter the backend computer’s local-network address, including http:// and the port.',
+              'Enter the backend computer’s local-network address, including https:// (or http:// for local debug testing) and the port.',
             ),
             const SizedBox(height: 20),
             TextField(
               key: const Key('backend-origin-field'),
               controller: _controller,
+              enabled: !_testing,
               keyboardType: TextInputType.url,
               autocorrect: false,
               onChanged: (_) => setState(() => _diagnostic = null),
@@ -108,7 +107,11 @@ class _ConnectionSetupScreenState extends State<ConnectionSetupScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.lan),
-              label: Text(_testing ? 'Testing…' : 'Test and save'),
+              label: Text(_testing
+                  ? 'Testing...'
+                  : _diagnostic?.retryAllowed == true
+                      ? 'Retry connection'
+                      : 'Test and save'),
             ),
             if (profile != null) ...[
               const SizedBox(height: 8),

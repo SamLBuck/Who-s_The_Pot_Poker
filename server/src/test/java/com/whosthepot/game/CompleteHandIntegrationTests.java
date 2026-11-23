@@ -1,14 +1,18 @@
 package com.whosthepot.game;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.whosthepot.room.BettingActionRequest;
 import com.whosthepot.room.CreateRoomRequest;
 import com.whosthepot.room.CreateRoomResponse;
-import com.whosthepot.room.HandActionException;
 import com.whosthepot.room.JoinRoomRequest;
 import com.whosthepot.room.JoinRoomResponse;
+import com.whosthepot.room.RoomController;
+import com.whosthepot.room.RoomExceptionHandler;
 import com.whosthepot.room.RoomService;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,14 +26,20 @@ import org.springframework.web.socket.WebSocketExtension;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class CompleteHandIntegrationTests {
     @Test
-    void atLeastNinetyFivePercentOfAcceptedAndRejectedActionsCompleteWithinTwoSeconds() {
+    void atLeastNinetyFivePercentOfAcceptedAndRejectedActionsCompleteWithinTwoSeconds() throws Exception {
         List<Long> elapsedMillis = new ArrayList<>();
         for (int sample = 0; sample < 50; sample++) {
             RoomEventBroadcaster broadcaster = new RoomEventBroadcaster(new ObjectMapper());
             RoomService service = new RoomService(broadcaster);
+            MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new RoomController(service))
+                    .setControllerAdvice(new RoomExceptionHandler())
+                    .build();
             CreateRoomResponse room = service.createRoom(new CreateRoomRequest("Host"));
             JoinRoomResponse first = service.joinRoom(new JoinRoomRequest(room.roomCode(), "Ava"));
             JoinRoomResponse second = service.joinRoom(new JoinRoomRequest(room.roomCode(), "Ben"));
@@ -57,12 +67,15 @@ class CompleteHandIntegrationTests {
             assertThat(secondSession.messages).isNotEmpty();
 
             long rejectedStart = System.nanoTime();
-            try {
-                service.actAndRespond(room.roomCode(), new BettingActionRequest(actor, state.handId(),
-                        state.actionVersion(), BettingAction.FOLD, 0));
-            } catch (HandActionException expected) {
-                assertThat(expected.code()).isEqualTo("HAND_NOT_ACTIVE");
-            }
+            String actorToken = actor.equals(first.playerId()) ? first.playerToken() : second.playerToken();
+            String rejectedPayload = new ObjectMapper().writeValueAsString(new BettingActionRequest(
+                    actor, state.handId(), state.actionVersion(), BettingAction.FOLD, 0));
+            mockMvc.perform(post("/api/rooms/{roomCode}/hand/action", room.roomCode())
+                            .header("Authorization", "Bearer " + actorToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(rejectedPayload))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("HAND_NOT_ACTIVE"));
             elapsedMillis.add((System.nanoTime() - rejectedStart) / 1_000_000);
             assertThat(List.of(first.playerId(), second.playerId())).hasSize(2);
         }

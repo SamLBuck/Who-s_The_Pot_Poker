@@ -30,6 +30,8 @@ paths:
   /api/rooms/{roomCode}/hand/action:
     post:
       summary: Submit one intention for the current action opportunity
+      security:
+        - PlayerBearer: []
       parameters:
         - $ref: '#/components/parameters/RoomCode'
       requestBody:
@@ -45,9 +47,15 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CommandAccepted' }
         '400': { $ref: '#/components/responses/Rejected' }
+        '403': { $ref: '#/components/responses/Rejected' }
         '404': { $ref: '#/components/responses/Rejected' }
         '409': { $ref: '#/components/responses/Rejected' }
 components:
+  securitySchemes:
+    PlayerBearer:
+      type: http
+      scheme: bearer
+      description: Secret player token returned by the room-join response; it must match ActionCommand.playerId.
   parameters:
     RoomCode:
       name: roomCode
@@ -65,8 +73,8 @@ components:
         action: { type: string, enum: [FOLD, CHECK, CALL, BET, RAISE] }
         amount:
           type: integer
-          minimum: 1
-          description: Target total street commitment; required for BET and RAISE only
+          minimum: 0
+          description: Target total street commitment for BET and RAISE; use 0 for non-wager actions.
     CommandAccepted:
       type: object
       required: [roomCode, handId, acceptedActionVersion, action]
@@ -81,7 +89,7 @@ components:
       properties:
         code:
           type: string
-          enum: [ROOM_NOT_FOUND, NOT_HOST, HAND_ALREADY_ACTIVE, INSUFFICIENT_ELIGIBLE_PLAYERS, HAND_NOT_ACTIVE, STALE_ACTION, OUT_OF_TURN, ILLEGAL_ACTION, INVALID_AMOUNT]
+          enum: [ROOM_NOT_FOUND, UNAUTHORIZED_PLAYER, NOT_HOST, HAND_ALREADY_ACTIVE, INSUFFICIENT_ELIGIBLE_PLAYERS, HAND_NOT_ACTIVE, STALE_ACTION, OUT_OF_TURN, ILLEGAL_ACTION, INVALID_AMOUNT]
         message: { type: string }
         currentHandId: { type: string, nullable: true }
         currentActionVersion: { type: integer, nullable: true }

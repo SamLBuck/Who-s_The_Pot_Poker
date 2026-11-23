@@ -48,7 +48,7 @@ class LiveGameClient {
           throw const RoomSocketException('Room update was missing room data.');
         case 'error':
           throw RoomSocketException(
-            decoded['message']?.toString() ?? 'Room connection failed.',
+            'Live connection failed. Check connection settings.',
           );
         default:
           return const Stream<RoomState>.empty();
@@ -85,7 +85,7 @@ class LiveGameClient {
               'Table update was missing table data.');
         case 'error':
           throw RoomSocketException(
-            decoded['message']?.toString() ?? 'Table connection failed.',
+            'Live connection failed. Check connection settings.',
           );
         default:
           return const Stream<TableState>.empty();
@@ -93,8 +93,8 @@ class LiveGameClient {
     });
   }
 
-  Stream<PrivatePlayerState> subscribeToPlayer(
-      String roomCode, String playerId) {
+  Stream<PrivatePlayerState> subscribeToPlayer(String roomCode, String playerId,
+      {String playerToken = ''}) {
     final order = SnapshotOrder();
     unawaited(close());
     _channel = WebSocketChannel.connect(Uri.parse(websocketUrl));
@@ -102,6 +102,7 @@ class LiveGameClient {
       'type': 'subscribe_player',
       'roomCode': roomCode,
       'playerId': playerId,
+      'playerToken': playerToken,
     }));
 
     return _channel!.stream.asyncExpand((event) {
@@ -124,7 +125,7 @@ class LiveGameClient {
               'Player update was missing player data.');
         case 'error':
           throw RoomSocketException(
-            decoded['message']?.toString() ?? 'Player connection failed.',
+            'Live connection failed. Check connection settings.',
           );
         default:
           return const Stream<PrivatePlayerState>.empty();
@@ -133,8 +134,9 @@ class LiveGameClient {
   }
 
   Future<void> close() async {
-    await _channel?.sink.close();
+    final channel = _channel;
     _channel = null;
+    await channel?.sink.close();
   }
 }
 

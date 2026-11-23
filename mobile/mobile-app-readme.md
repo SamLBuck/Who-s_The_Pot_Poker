@@ -1,17 +1,142 @@
 # Who's the Pot Mobile
 
-Flutter frontend for the same-room poker MVP.
+Flutter provides a public table and private player controllers. The server is the
+only authority for cards, legal actions, versions, chip movements and winners.
+Each joined player receives a private session capability; public player IDs do
+not authorize betting or private subscriptions. Session credentials stay in
+memory, not in the saved backend profile. Restarting the app does not resume a
+seat; coordinate a fresh game if a participant loses their session.
 
-The app supports two entry paths:
+## Pinned toolchain
 
-- Table display: public room/game state only.
-- Player controller: public state plus the current player's private cards.
+Use Flutter 3.38.5, framework revision
+`f6ff1529fd6d8af5f706051d9251ac9231c83407`, Dart 3.10.4 on both Windows and Mac.
+Android uses Java 21 to run Gradle. Android's generated minimum is API 24;
+Apple's generated minimum is iOS/iPadOS 13.0. See validation records for effective
+build settings and dependency-driven changes.
 
-During a hand the controller renders only actions and wager bounds supplied by the server. Commands include the displayed hand/version, and rejection messages leave the displayed authoritative state unchanged. The table shows public cards, positions, pot, turn, and the final fold/showdown result; hole cards remain exclusive to their player controller until an authorized showdown reveal.
+The validated Windows SDK is at `C:\Apps\flutter`. If `flutter` is not found,
+add it to the current PowerShell session before running the commands below:
 
-Run locally:
-
-```sh
-flutter pub get
-flutter run
+```powershell
+$env:Path = "C:\Apps\flutter\bin;$env:Path"
+flutter --version
 ```
+
+## Android on Windows
+
+Install Android Studio, its SDK and Command-line Tools 22 for this Flutter
+version. Command-line Tools 23 changed license output and is incompatible with
+this version's doctor license parser. In SDK Manager enable Show Package Details
+if selecting a specific version. Point Flutter at a Java 21 installation:
+
+```powershell
+flutter config --jdk-dir="C:/Program Files/Eclipse Adoptium/jdk-21.0.9.10-hotspot"
+flutter doctor --android-licenses
+flutter doctor -v
+flutter pub get
+flutter build apk --debug
+flutter devices
+flutter run -d <device-id>
+```
+
+Commands run from `mobile/`; substitute your actual JDK path and device ID.
+Build output: `build/app/outputs/flutter-apk/app-debug.apk`. For a physical phone,
+enable Developer options/USB debugging, connect USB and approve the computer.
+An emulator can be created in Android Studio's Device Manager; download only one
+system image to conserve disk. Leave several GB free for builds and emulator
+startup. The Visual Studio C++ warning only concerns Windows desktop builds.
+
+Run the backend from `server/`:
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.arguments=--server.address=0.0.0.0"
+```
+
+If Maven is unavailable locally, use the tested Docker fallback from `server/`:
+
+```powershell
+docker build --progress=plain -t whos-the-pot-server .
+docker run --rm --name whos-the-pot-server -p 8081:8081 whos-the-pot-server
+```
+
+Allow inbound TCP 8081 only on the trusted Private firewall profile and local
+subnet. Use `http://<computer-LAN-IP>:8081` on a phone, or
+`http://10.0.2.2:8081` on the Android emulator. Test `/api/health` from the device
+browser first if connectivity fails. Guest Wi-Fi may isolate clients.
+
+## Connection and gameplay
+
+Test and save the server origin (no `/api` or `/ws` suffix). REST and live updates
+use the same origin. The successful address is persisted and can be edited/reset
+from Connection settings. Start Table creates a room; two distinct controllers
+join with that room code. Only the host starts the hand. Controllers show the
+server's available choices and wager bounds. Fold wins and showdowns settle on
+the server and show the resulting awards.
+
+A lost live connection preserves the last authoritative screen and disables
+play; it does not reconnect or resume a seat automatically. Return to setup and
+coordinate a fresh session. Raw response bodies and private credentials must
+never be displayed in diagnostics.
+
+## Apple on the Mac Mini (pending hardware validation)
+
+On the Mac, check out the same repository and pin the Flutter SDK itself to the
+revision above (do not reset the application checkout). Use an installed Xcode
+compatible with that Flutter release; record `xcodebuild -version` and
+`flutter doctor -v`. Install CocoaPods if the toolchain requests it.
+
+```bash
+flutter --version
+flutter pub get
+flutter build ios --debug --no-codesign
+open ios/Runner.xcworkspace
+```
+
+In Xcode select Runner, a personal development team under Signing & Capabilities,
+and an available bundle identifier, then select the connected device. Enable
+Developer Mode on the device if requested, trust the development identity and
+allow the app's local-network prompt. Run with Xcode or
+`flutter run -d <apple-device-id>`. Use the backend's LAN address, not the
+phone's localhost. Record build, permission, physical-device and mixed-platform
+results in `specs/002-mobile-device-access/validation/`.
+
+Only Debug uses `Runner/Info-Debug.plist` with a development ATS allowance.
+Release/Profile use `Runner/Info.plist`, with local-network explanation but no
+ATS exception or Bonjour discovery. Verify the effective settings on the Mac:
+
+```bash
+xcodebuild -project ios/Runner.xcodeproj -scheme Runner -configuration Debug -showBuildSettings
+xcodebuild -project ios/Runner.xcodeproj -scheme Runner -configuration Release -showBuildSettings
+xcodebuild -project ios/Runner.xcodeproj -scheme Runner -configuration Profile -showBuildSettings
+```
+
+Check `INFOPLIST_FILE`, `IPHONEOS_DEPLOYMENT_TARGET` and the processed application
+plist. Static source inspection on Windows is not an iOS build or signing test.
+
+## Secure distribution boundary
+
+Android's main manifest denies cleartext; only Debug adds the permissive network
+security XML. Shared Dart transport validation also rejects HTTP/WS outside
+Debug. Release/Profile need a valid HTTPS endpoint and derived WSS connection.
+Before hosting, require HTTPS/WSS, restrict access to intended testers, and keep
+server request/body logging disabled.
+
+Copy `android/key.properties.example` to ignored `android/key.properties` and
+supply your own signing-key path and passwords locally. Keystores, passwords and
+key.properties must never be committed. Without that file Release is unsigned;
+it is not installable/distributable until signed. Do not share a debug APK as a
+production release. The application ID remains provisional until the owner
+selects their distribution namespace before first external release.
+
+## Checks
+
+```powershell
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+```
+
+Physical Android and Apple installation, a two-minute unfamiliar-tester setup,
+mixed-platform hands and the ten-person gameplay usability evaluation require
+real hardware/people and are tracked independently from automated results.

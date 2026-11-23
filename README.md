@@ -1,69 +1,111 @@
 # Who's the Pot
 
-Who's the Pot is  same-room Texas Hold'em tool for friends.
+A private, same-room Texas Hold'em game for friends: one screen shows the table,
+and each player uses a private controller. Fake chips, no accounts, and a Java
+server that controls cards, turns, legal actions and awards.
 
-One phone acts as the public table display. Other phones act as private player
-controllers. The MVP uses private rooms, fake chips, no accounts, and in-memory
-backend state.
+**Current target:** private Android testing. The app is not a public-release
+candidate. Rooms disappear when the server restarts, disconnected seats cannot
+be resumed, and all-ins/side pots are not supported in this MVP.
 
-## Project Layout
+## Start locally on Windows
 
-- `server/` - Spring Boot Java backend. Authoritative room and game state lives here.
-- `mobile/` - Flutter frontend for both table display and player controller modes.
-- `infrastructure/` - Existing deployment/infrastructure placeholder. Not required for MVP local play.
-- `website/` - Existing website placeholder. Not required for MVP local play.
+Use Java 21 and Maven, plus Flutter **3.38.5** (framework
+`f6ff1529fd6d8af5f706051d9251ac9231c83407`, Dart 3.10.4).
+Android SDK Command-line Tools 22 work with this pinned Flutter; version 23's
+changed license output is not recognized by its doctor check.
 
-## MVP Architecture Rules
+If Flutter is installed at the validated `C:\Apps\flutter` location but is not
+on `PATH`, prepare each new PowerShell terminal with:
 
-- Backend determines winners, cards, chip movement, and legal actions.
-- Table clients receive public game state only.
-- Player clients receive public game state plus only their own private cards.
-- No player client receives another player's hole cards.
-- State is in-memory for the MVP.
+```powershell
+$env:Path = "C:\Apps\flutter\bin;$env:Path"
+flutter --version
+```
 
-## Local Development
+Start the backend and leave the terminal open:
 
-Backend:
-
-```sh
+```powershell
 cd server
 mvn spring-boot:run
 ```
 
-Flutter:
+If Maven is not installed locally, the tested Docker path builds the server,
+runs `mvn verify` inside the build, and starts the LAN-bound runtime image:
 
-```sh
+```powershell
+cd server
+docker build --progress=plain -t whos-the-pot-server .
+docker run --rm --name whos-the-pot-server -p 8081:8081 whos-the-pot-server
+```
+
+In another terminal:
+
+```powershell
 cd mobile
 flutter pub get
-flutter run
+flutter emulators
+flutter emulators --launch EMULATOR_ID
+flutter devices
+flutter run -d emulator-5554
 ```
 
-Default local backend URL:
+Replace `EMULATOR_ID` with an identifier printed by `flutter emulators`, and use
+the actual running device ID from `flutter devices` for `flutter run`. If the
+emulator is already running, skip launching it. In the app, enter
+**http://10.0.2.2:8081** and tap
+**Test and save**. This address reaches the Windows host from the Android
+emulator. On the PC itself the health endpoint is
+`http://localhost:8081/api/health`.
 
-```text
-http://localhost:8081
-ws://localhost:8081/ws
+For physical Android phones, start the server with a LAN bind and use the
+computer's LAN address instead. See [mobile setup](mobile/mobile-app-readme.md)
+and [backend setup](server/server-readme.md). Keep all devices on a trusted
+network. Use one table and at least two player sessions to play a hand.
+
+## Validate and build
+
+```powershell
+cd server
+mvn verify
 ```
 
-This README would normally document whatever steps are necessary to get your application up and running.
+Without local Maven, run the same Maven `verify` gate inside the Docker build
+from `server/`:
 
-### How do I get set up? ###
+```powershell
+docker build --no-cache --progress=plain -t whos-the-pot-server-validation .
+```
 
-* Summary of set up
-* Configuration
-* Dependencies
-* Database configuration
-* How to run tests
-* Deployment instructions
+From a separate terminal at the repository root:
 
-### Contribution guidelines ###
+```powershell
+cd mobile
+flutter analyze
+flutter test
+flutter build apk --debug
+```
 
-* Writing tests
-* Code review
-* Other guidelines
+The local-test APK is `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+Debug permits local HTTP/WS; Profile/Release require HTTPS/WSS. Distribution
+signing requires your own key; release builds no longer silently use a debug key.
 
-### Who do I talk to? ###
+## Deployment and status
 
-* Repo owner or admin
-* Other community or team contact
-cd a
+No cloud resources are created by this repository. Docker is optional for local
+development. Any hosted private test must provide HTTPS/WSS, restrict access to
+the intended testers, and keep server request/body logging disabled.
+
+- [001: complete a hand](specs/001-play-holdem-hand/tasks.md): gameplay and privacy;
+  first-time-user evaluation remains a separate gate.
+- [002: mobile devices](specs/002-mobile-device-access/tasks.md): connection setup,
+  native transport boundaries and physical Android/Apple acceptance.
+Apple builds require a Mac with Xcode and owner-controlled development signing.
+Emulator and automated checks do not replace physical-device or usability evidence.
+
+## Project layout
+
+- `server/`: authoritative Spring Boot backend, REST and WebSocket contracts.
+- `mobile/`: Flutter table and player experiences, native Android/iOS shells.
+- `specs/`: specifications, implementation tasks and validation evidence.
+- `website/`, `infrastructure/`: existing placeholders, not required for local play.

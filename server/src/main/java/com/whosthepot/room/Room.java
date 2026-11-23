@@ -27,6 +27,9 @@ public class Room {
     }
 
     public synchronized void addPlayer(PlayerSeat playerSeat) {
+        if (players.size() >= 10) {
+            throw new IllegalArgumentException("This table is full (10 players maximum).");
+        }
         players.add(playerSeat);
     }
 
@@ -126,13 +129,20 @@ public class Room {
         return new PublicRoomView(code, players.stream().map(PlayerSeat::publicView).toList());
     }
 
-    public synchronized void publishGameState(
+    public void publishGameState(
             Consumer<PublicTableState> tablePublisher,
             Consumer<PrivatePlayerState> playerPublisher
     ) {
-        HandState hand = requireHand();
-        tablePublisher.accept(hand.publicTableState(code));
-        hand.privatePlayerStates(code).forEach(playerPublisher);
+        PublicTableState tableState;
+        List<PrivatePlayerState> playerStates;
+        synchronized (this) {
+            HandState hand = requireHand();
+            tableState = hand.publicTableState(code);
+            playerStates = List.copyOf(hand.privatePlayerStates(code));
+        }
+
+        tablePublisher.accept(tableState);
+        playerStates.forEach(playerPublisher);
     }
 
     private HandState requireHand() {

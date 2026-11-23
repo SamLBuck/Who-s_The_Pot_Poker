@@ -1,16 +1,21 @@
 # Quickstart Validation: Mobile Device Access
 
-## Baseline evidence (2026-08-27, Windows)
+## Current automated evidence (2026-11-19, Windows)
 
-- Flutter formatting/analysis/test command was attempted from `mobile/` but the Flutter tool produced no output and exceeded the 120-second execution limit. Treat SDK startup or lock contention as an environment blocker until rerun.
-- Maven tests were attempted from `server/` with Maven 3.9.16 and Java 21. The JVM stopped before test execution because Windows could not reserve 264,241,152 bytes: paging file too small (`errno=1455`). Increase available memory/page-file capacity and rerun.
-- `flutter pub get` resolved `shared_preferences` 2.5.5 and updated the lockfile, then exited because Windows Developer Mode is disabled and plugin builds require symlink support. Enable Developer Mode before Flutter test/build validation.
-- Windows Developer Mode was subsequently enabled and `flutter pub get` passed. `flutter doctor -v` then confirmed no Android SDK is installed/configured, so `flutter build apk --debug` cannot start until Android Studio and SDK components are installed.
-- No baseline failure was attributed to application assertions; both blockers occurred before usable test results were produced.
+- Restored the project-pinned Flutter 3.38.5 stable SDK (framework `f6ff1529fd6d8af5f706051d9251ac9231c83407`, Dart 3.10.4) at `C:\Apps\flutter`; the official archive checksum matched its published ETag/MD5.
+- `flutter pub get` resolved and downloaded dependencies successfully, including the native plugin setup.
+- `dart format --output=none --set-exit-if-changed lib test` inspected 31 files and changed none.
+- `flutter analyze` completed with no issues.
+- `flutter test` passed all 63 tests after completing the diagnostic classification and disconnected-settings coverage, including canonical loopback guidance, endpoint/transport policy, persistence, diagnostics, disconnected-state handling, mixed-client version/privacy behavior, and the Android/iPhone/iPad layout matrix with critical-control reachability and safe-area bounds.
+- A fresh multi-stage Docker server build compiled 36 main and 13 test source files. Maven passed all 44 tests with zero failures, errors, or skips, including subscription-race, slow-publisher lock, and controller-visible rejection-latency coverage.
+- The built server image returned `{"status":"ok"}` from `/api/health` on a temporary container and is configured to run as the non-root `poker:poker` user.
+- `flutter build apk --debug` succeeded with Flutter 3.38.5/Dart 3.10.4, Java 21.0.13+9, Gradle 8.14, Android API 24 minimum, and compile/target SDK 36. After the autonomous review fixes, the rebuilt `mobile/build/app/outputs/flutter-apk/app-debug.apk` is 146,024,061 bytes with SHA-256 `331B8F9B23A33209539056528BA8E5AC1701EF3EEB2889174891869EEAC91F75`.
+- Inspected generated merged manifests: Debug includes Internet permission and the scoped cleartext network-security config; Release includes Internet permission, explicitly denies cleartext, and contains no debug network-security config.
+- All Android licenses are accepted and the SDK/build prerequisites are installed. The initial Gradle dependency download hit a host-resolution failure; rerunning with IPv4 preference and bounded HTTP timeouts completed successfully. Physical-device, Apple/Mac, mixed-device, clean-checkout, and unfamiliar-tester evidence remains intentionally open.
 
 ## Prerequisites
 
-- Java 21 and Maven.
+- Java 21 and Maven, or Docker Desktop for the tested containerized server path.
 - Windows with Flutter Android tooling, Android SDK, USB debugging, and a physical Android device.
 - Mac Mini with the same checkout, Flutter, Xcode, CocoaPods when required, and an Apple device available for development signing.
 - Backend host and devices on one trusted local network without client isolation.
@@ -18,6 +23,9 @@
 ## Automated shared validation
 
 From `mobile/`:
+
+If the validated SDK at `C:\Apps\flutter` is not on `PATH`, first run
+`$env:Path = "C:\Apps\flutter\bin;$env:Path"` in that PowerShell terminal.
 
 ```powershell
 flutter pub get
@@ -36,11 +44,28 @@ mvn test
 
 Expected: health, room, gameplay, WebSocket, and privacy tests pass. Formal gameplay latency validation is outside this milestone.
 
+When Maven is not installed locally, the tested equivalent from `server/` is:
+
+```powershell
+docker build --no-cache --progress=plain -t whos-the-pot-server-validation .
+```
+
+The server Dockerfile runs `mvn verify`; require all 44 tests and the image build
+to pass.
+
 ## Start a LAN-reachable backend on Windows
 
 ```powershell
 cd server
 mvn spring-boot:run "-Dspring-boot.run.arguments=--server.address=0.0.0.0"
+```
+
+Docker fallback when local Maven is unavailable:
+
+```powershell
+cd server
+docker build --progress=plain -t whos-the-pot-server .
+docker run --rm --name whos-the-pot-server -p 8081:8081 whos-the-pot-server
 ```
 
 Find the active private-network address:

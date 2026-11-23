@@ -19,7 +19,9 @@ class _WhosThePotAppState extends State<WhosThePotApp> {
   late Future<void> _initialization = _connectionService.initialize();
 
   void _refresh() {
-    setState(() => _initialization = Future<void>.value());
+    setState(() {
+      _initialization = Future<void>.value();
+    });
   }
 
   @override

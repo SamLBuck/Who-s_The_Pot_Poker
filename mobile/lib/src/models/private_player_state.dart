@@ -1,4 +1,5 @@
 import 'card.dart';
+import 'table_state.dart' show HandResult;
 
 class ActionOpportunity {
   const ActionOpportunity({
@@ -46,6 +47,7 @@ class PrivatePlayerState {
     required this.pot,
     required this.handComplete,
     this.actionOpportunity,
+    this.result,
   });
 
   final String roomCode;
@@ -63,6 +65,7 @@ class PrivatePlayerState {
   final int pot;
   final bool handComplete;
   final ActionOpportunity? actionOpportunity;
+  final HandResult? result;
 
   factory PrivatePlayerState.fromJson(Map<String, dynamic> json) {
     final hole = json['holeCards'];
@@ -90,6 +93,10 @@ class PrivatePlayerState {
       acting: json['acting'] == true,
       pot: (json['pot'] as num?)?.toInt() ?? 0,
       handComplete: json['handComplete'] == true,
+      result:
+          json['handComplete'] == true && json['result'] is Map<String, dynamic>
+              ? HandResult.fromJson(json['result'] as Map<String, dynamic>)
+              : null,
       actionOpportunity: json['actionOpportunity'] is Map<String, dynamic>
           ? ActionOpportunity.fromJson(
               json['actionOpportunity'] as Map<String, dynamic>,

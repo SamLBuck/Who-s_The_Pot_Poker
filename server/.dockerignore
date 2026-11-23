@@ -1,0 +1,12 @@
+# Allow only build inputs. Keep local outputs, credentials and unrelated files out.
+**
+!pom.xml
+!src/
+!src/**
+src/main/resources/static/
+**/*.log
+**/.env*
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pem

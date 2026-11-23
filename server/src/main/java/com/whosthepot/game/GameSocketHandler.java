@@ -35,7 +35,17 @@ public class GameSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
-        JsonNode payload = objectMapper.readTree(message.getPayload());
+        JsonNode payload;
+        try {
+            payload = objectMapper.readTree(message.getPayload());
+        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+            roomEventBroadcaster.sendError(session, "Invalid JSON message.");
+            return;
+        }
+        if (payload == null || !payload.isObject()) {
+            roomEventBroadcaster.sendError(session, "A JSON object is required.");
+            return;
+        }
         String type = payload.path("type").asText();
 
         String roomCode = payload.path("roomCode").asText("").trim().toUpperCase(Locale.US);
@@ -81,6 +91,12 @@ public class GameSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        try {
+            roomService.requirePlayerToken(room.code(), playerId, payload.path("playerToken").asText(""));
+        } catch (com.whosthepot.room.HandActionException exception) {
+            roomEventBroadcaster.sendError(session, exception.code(), exception.getMessage());
+            return;
+        }
         roomEventBroadcaster.subscribePlayer(session, room.code(), playerId);
         PrivatePlayerState playerState = roomService.currentPlayerState(room.code(), playerId);
         if (playerState != null) {
