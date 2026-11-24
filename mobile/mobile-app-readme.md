@@ -50,6 +50,32 @@ An emulator can be created in Android Studio's Device Manager; download only one
 system image to conserve disk. Leave several GB free for builds and emulator
 startup. The Visual Studio C++ warning only concerns Windows desktop builds.
 
+## Android release preflight
+
+An unsigned Release App Bundle can be compiled without creating credentials:
+
+```powershell
+flutter build appbundle --release
+```
+
+Output: `build/app/outputs/bundle/release/app-release.aab`. Without a local
+`android/key.properties`, this file is intentionally unsigned and cannot be
+uploaded. Before the first Play Console record or signed build, the owner must:
+
+1. Replace the provisional `com.example.whos_the_pot` application ID and
+   namespace with the permanent product identity.
+2. Create and securely retain an upload key, copy `android/key.properties.example`
+   to the ignored `android/key.properties`, and enroll in Play App Signing.
+3. Increment the `version` in `pubspec.yaml` for every upload; never reuse a
+   Play version code.
+4. Provide a reviewer-accessible HTTPS/WSS backend or an approved full demo
+   path. Release builds reject local HTTP/WS by design.
+5. Complete the privacy, content-rating, store-listing, signing, and physical
+   testing gates in `../RELEASE_READINESS.md`.
+
+Confirm signing before upload with the JDK `jarsigner -verify -certs` command.
+Do not treat a successful unsigned build as a store-ready artifact.
+
 Run the backend from `server/`:
 
 ```powershell

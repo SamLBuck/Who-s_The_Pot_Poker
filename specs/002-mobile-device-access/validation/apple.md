@@ -25,5 +25,5 @@
 - Backend configure/test/persist/reset: Pending.
 - Create/join/start/act/result: Pending.
 - Restart persistence and pre-showdown privacy: Pending.
-- Layout matrix reference (phone/tablet, portrait/landscape, 100%/200% text): Automated iPhone/iPad cases in `mobile/test/mobile_layout_test.dart`, including critical-control reachability and safe-area bounds, are included in the 63-test passing Flutter suite.
+- Layout matrix reference (phone/tablet, portrait/landscape, 100%/200% text): Automated iPhone/iPad cases in `mobile/test/mobile_layout_test.dart`, including critical-control reachability and safe-area bounds, are included in the 73-test passing Flutter suite.
 - Overall result/blockers: Shared automated layout coverage passes. Mac/Xcode toolchain confirmation, processed Debug/Release/Profile plist inspection, unsigned iOS compilation, signing, installation, and physical-device acceptance remain pending.

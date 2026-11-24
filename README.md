@@ -8,6 +8,10 @@ server that controls cards, turns, legal actions and awards.
 candidate. Rooms disappear when the server restarts, disconnected seats cannot
 be resumed, and all-ins/side pots are not supported in this MVP.
 
+For the verified unsigned release artifact, store requirements, owner decisions,
+privacy inventory, and public-backend gates, see
+[RELEASE_READINESS.md](RELEASE_READINESS.md).
+
 ## Start locally on Windows
 
 Use Java 21 and Maven, plus Flutter **3.38.5** (framework

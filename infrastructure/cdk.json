@@ -39,7 +39,7 @@
     "service.enabled" : true,
     "service.dockerImageTag": 0,
     "service.desiredInstances": 1,
-    "service.healthCheck.path": "/actuator/health",
+    "service.healthCheck.path": "/api/health",
     "service.healthCheck.port": 8081,
 
     "compile.webapp": false,
