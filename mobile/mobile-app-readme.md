@@ -50,6 +50,24 @@ An emulator can be created in Android Studio's Device Manager; download only one
 system image to conserve disk. Leave several GB free for builds and emulator
 startup. The Visual Studio C++ warning only concerns Windows desktop builds.
 
+## Local browser clients
+
+The tracked Flutter web launcher supports lightweight local multiplayer test
+clients. With the backend running on the same Windows machine, start one local
+web development server:
+
+```powershell
+flutter run -d web-server --web-hostname 127.0.0.1 --web-port 7357
+```
+
+Open `http://127.0.0.1:7357` in Chrome, Edge, or isolated browser profiles.
+Enter `http://localhost:8081` in each browser client's backend field. Android
+emulators must instead use `http://10.0.2.2:8081` to reach the Windows host.
+
+Use different browsers or profiles when independent persisted client state is
+important. This web target is for trusted local development and gameplay
+testing; it is not configured or approved for public hosting.
+
 ## Android release preflight
 
 An unsigned Release App Bundle can be compiled without creating credentials:

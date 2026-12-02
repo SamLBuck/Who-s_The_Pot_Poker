@@ -71,6 +71,20 @@ computer's LAN address instead. See [mobile setup](mobile/mobile-app-readme.md)
 and [backend setup](server/server-readme.md). Keep all devices on a trusted
 network. Use one table and at least two player sessions to play a hand.
 
+For local multiplayer development without several physical devices, keep the
+server running and start the Flutter web client from `mobile/`:
+
+```powershell
+flutter run -d web-server --web-hostname 127.0.0.1 --web-port 7357
+```
+
+Open `http://127.0.0.1:7357` in separate browser profiles or different
+browsers, and configure each browser client with `http://localhost:8081`.
+Continue to use `http://10.0.2.2:8081` inside the Android emulator. Separate
+browser profiles prevent locally persisted connection settings from being
+shared between test clients. Web is a local development surface, not a
+publicly deployed release target.
+
 ## Validate and build
 
 ```powershell
