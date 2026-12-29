@@ -12,6 +12,15 @@ For the verified unsigned release artifact, store requirements, owner decisions,
 privacy inventory, and public-backend gates, see
 [RELEASE_READINESS.md](RELEASE_READINESS.md).
 
+## Product decisions and development handoff
+
+**Start here:** [docs/PRODUCT_DECISIONS.md](docs/PRODUCT_DECISIONS.md) is the canonical record of Sam's December 27–28 product decisions, including central hosting, accountless QR/browser joining, original-device recovery, administrator-controlled disconnect handling, durable state, and the shared-controller phone-in-the-pot experience.
+
+Read it before planning work or changing requirements. The current code and older
+specifications describe earlier milestones; the decision record describes the
+approved target direction, including gated features and open questions. Do not
+infer that the new decisions are already implemented.
+
 ## Start locally on Windows
 
 Use Java 21 and Maven, plus Flutter **3.38.5** (framework
