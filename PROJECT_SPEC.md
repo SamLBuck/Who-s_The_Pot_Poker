@@ -1,5 +1,7 @@
 # Who's the Pot - MVP Spec
 
+> **Baseline specification.** Read [docs/PRODUCT_DECISIONS.md](docs/PRODUCT_DECISIONS.md) before planning changes. The later owner-confirmed decisions establish the new consumer target (including central hosting, durability, browser participation gates, recovery, and shared controllers). Reconcile these changes in revised feature specifications; this original MVP spec is retained as the earlier baseline, not a claim that its original constraints still define the target.
+
 Who's the Pot is a same-room poker tool for friends.
 
 ## Core product idea
